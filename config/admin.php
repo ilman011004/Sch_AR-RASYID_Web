@@ -236,11 +236,11 @@ return [
             ['name' => 'tagline', 'label' => 'Judul beranda', 'type' => 'text', 'rules' => 'nullable|string|max:200',
                 'help' => 'Kalimat besar di bagian atas beranda.'],
             ['name' => 'description', 'label' => 'Deskripsi singkat sekolah', 'type' => 'textarea', 'rows' => 3, 'rules' => 'nullable|string|max:1000'],
-            // DIUBAH: video profil tidak dipakai di yayasan, hanya untuk jenjang sekolah
-            ['name' => 'video_url', 'label' => 'Video profil (link YouTube)', 'type' => 'url',
+            // DIUBAH: video sambutan tidak dipakai di yayasan, hanya untuk jenjang sekolah
+            ['name' => 'video_url', 'label' => 'Video sambutan (link YouTube)', 'type' => 'url',
                 'rules' => ['nullable', 'url:https', 'max:255', 'regex:~(youtu\.be/|youtube\.com/)~i'],
                 'except' => 'foundation',
-                'help' => 'Tempel link video YouTube. Kosongkan bila tidak ada video.'],
+                'help' => 'Tempel link video YouTube untuk bagian Sambutan Kepala Sekolah. Kosongkan bila belum ada video.'],
             ['name' => 'logo', 'label' => 'Logo', 'type' => 'image'],
             ['name' => 'primary_color', 'label' => 'Warna utama', 'type' => 'color', 'rules' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/']],
             ['name' => 'founded_year', 'label' => 'Tahun berdiri', 'type' => 'number', 'rules' => 'nullable|integer|min:1800|max:2100',

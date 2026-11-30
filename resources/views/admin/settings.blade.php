@@ -38,7 +38,7 @@
 </div>
 
 <form method="post" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data">
-    @csrf @method('PUT')
+    @csrf
 
     @foreach ($groups as $title => $fields)
         <fieldset class="panel">

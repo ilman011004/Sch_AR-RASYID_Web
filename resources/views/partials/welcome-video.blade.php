@@ -1,5 +1,5 @@
-{{-- Sambutan kepala sekolah: kiri = judul + foto/nama kepala sekolah, kanan = video (klik-untuk-putar) + bilah angka melayang.
-     Tanpa link YouTube, bingkai memakai foto kepala sekolah.
+{{-- Sambutan kepala sekolah: kiri = judul + foto/nama kepala sekolah, kanan = video sambutan (klik-untuk-putar) + bilah angka melayang.
+     Tanpa link YouTube, bingkai menampilkan status kosong (tidak menduplikasi foto kepala sekolah).
      Variabel: $entity (sekolah), $ytId (ID video YouTube atau null), $stats (label => angka). --}}
 @php
     $ytId = $ytId ?? null;
@@ -76,14 +76,25 @@
     .sv-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
     @keyframes sv-pulse { 70% { box-shadow: 0 0 0 24px rgba(245, 184, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(245, 184, 0, 0); } }
 
-    /* Tanpa video: foto kepala sekolah mengisi bingkai */
-    .sv-photo { position: relative; width: 100%; height: 100%; display: block; }
-    .sv-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
-    .sv-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(6, 20, 36, .55), rgba(6, 20, 36, 0) 55%); }
-    .sv-initial {
-        width: 100%; height: 100%; display: grid; place-items: center;
-        font-size: clamp(5rem, 12vw, 9rem); font-weight: 800; color: rgba(255, 255, 255, .9);
-        background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 70%, #000), color-mix(in srgb, var(--primary) 30%, #06141f));
+    /* Tanpa video: bingkai kosong yang rapi hingga link YouTube diisi */
+    .sv-empty {
+        position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: .75rem; text-align: center;
+        padding: 2rem 1.5rem 3.4rem;
+        background:
+            radial-gradient(420px 240px at 50% 42%, color-mix(in srgb, var(--primary) 28%, transparent), transparent 72%),
+            linear-gradient(155deg, color-mix(in srgb, var(--primary) 26%, #071622), #06121d 76%);
+    }
+    .sv-empty-ic {
+        width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
+        color: rgba(255, 255, 255, .7);
+        background: rgba(255, 255, 255, .06);
+        border: 1.5px dashed rgba(255, 255, 255, .28);
+    }
+    .sv-empty-ic svg { width: 26px; height: 26px; }
+    .sv-empty p {
+        margin: 0; font-size: .92rem; font-weight: 600; letter-spacing: .01em;
+        color: rgba(255, 255, 255, .68);
     }
 
     /* Bilah angka melayang menimpa tepi bawah video */
@@ -107,6 +118,10 @@
         .sv-media::before { inset: -8px 10px 8px -8px; border-radius: 26px; }
         .sv-btn { width: 76px; height: 76px; }
         .sv-btn svg { width: 30px; height: 30px; }
+        .sv-empty { padding: 2.4rem 1.2rem 2.4rem; gap: .55rem; }
+        .sv-empty-ic { width: 50px; height: 50px; }
+        .sv-empty-ic svg { width: 22px; height: 22px; }
+        .sv-empty p { font-size: .84rem; }
         .sv-stats { position: relative; left: auto; right: auto; bottom: auto; margin: -1.8rem 1rem 0; }
         .sv-stat { flex-direction: column; text-align: center; gap: .5rem; padding: 1rem .4rem; }
         .sv-ic { width: 38px; height: 38px; border-radius: 12px; }
@@ -152,13 +167,15 @@
                         </span>
                     </a>
                 @else
-                    <div class="sv-photo">
-                        @if ($photo)
-                            <img src="{{ $photo }}" alt="{{ $entity->head_title }} {{ $entity->head_name }}" loading="lazy">
-                        @else
-                            <div class="sv-initial" aria-hidden="true">{{ mb_substr((string) ($entity->head_name ?: $entity->name), 0, 1) }}</div>
-                        @endif
-                        <span class="sv-chip">{{ $entity->head_title ?: 'Kepala Sekolah' }}</span>
+                    <div class="sv-empty">
+                        <span class="sv-chip">Video Sambutan</span>
+                        <span class="sv-empty-ic" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/>
+                                <rect x="2" y="6" width="14" height="12" rx="2"/>
+                            </svg>
+                        </span>
+                        <p>Video sambutan belum tersedia</p>
                     </div>
                 @endif
             </div>

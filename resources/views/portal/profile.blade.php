@@ -35,14 +35,7 @@
 @elseif ($page === 'struktur')
     <section class="section">
         <div class="wrap">
-            @if ($foundation->structureImageUrl())
-                <a href="{{ $foundation->structureImageUrl() }}" target="_blank" rel="noopener">
-                    <img class="structure-img" src="{{ $foundation->structureImageUrl() }}" alt="Struktur organisasi {{ $foundation->name }}">
-                </a>
-                <p class="muted small center">Klik gambar untuk memperbesar.</p>
-            @else
-                <p class="muted center">Gambar struktur organisasi belum diunggah.</p>
-            @endif
+            @include('partials.structure-viewer', ['entity' => $foundation])
         </div>
     </section>
 

@@ -11,7 +11,6 @@
 <form method="post" enctype="multipart/form-data" class="panel"
       action="{{ $item ? route('admin.resource.update', [$resource, $item->id]) : route('admin.resource.store', $resource) }}">
     @csrf
-    @if ($item) @method('PUT') @endif
 
     @include('admin._fields', ['fields' => $d['fields'], 'model' => $item])
 

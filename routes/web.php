@@ -43,14 +43,14 @@ Route::middleware(['auth', EnsureRole::class.':super_admin,admin,operator'])
             Route::get('create', [ResourceController::class, 'create'])->name('create');
             Route::post('/', [ResourceController::class, 'store'])->name('store');
             Route::get('{id}/edit', [ResourceController::class, 'edit'])->whereNumber('id')->name('edit');
-            Route::put('{id}', [ResourceController::class, 'update'])->whereNumber('id')->name('update');
+            Route::match(['put', 'post'], '{id}', [ResourceController::class, 'update'])->whereNumber('id')->name('update');
             Route::delete('{id}', [ResourceController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
 
         // Admin sekolah + super admin
         Route::middleware(EnsureRole::class.':super_admin,admin')->group(function () {
             Route::get('pengaturan', [SettingsController::class, 'edit'])->name('settings');
-            Route::put('pengaturan', [SettingsController::class, 'update'])->name('settings.update');
+            Route::match(['put', 'post'], 'pengaturan', [SettingsController::class, 'update'])->name('settings.update');
 
             // Form builder pendaftaran PPDB per jenjang
             Route::get('formulir-ppdb', [FormBuilderController::class, 'edit'])->name('ppdb.form-builder');
@@ -100,7 +100,7 @@ Route::middleware(['auth', EnsureRole::class.':super_admin,admin,operator'])
     ->prefix('admin/{school}/slider')->name('admin.slider.')->group(function () {
         Route::get('/', [SliderPhotoController::class, 'index'])->name('index');
         Route::post('/', [SliderPhotoController::class, 'store'])->name('store');
-        Route::put('/{photo}', [SliderPhotoController::class, 'update'])->name('update');
+        Route::match(['put', 'post'], '/{photo}', [SliderPhotoController::class, 'update'])->name('update');
         Route::delete('/{photo}', [SliderPhotoController::class, 'destroy'])->name('destroy');
     });
 

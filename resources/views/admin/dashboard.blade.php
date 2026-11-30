@@ -63,11 +63,15 @@
 <div class="panel">
     <h2>Panduan Mulai Cepat</h2>
     <ol class="todo">
-        <li>Lengkapi <a href="{{ route('admin.settings') }}">Pengaturan Sekolah</a> (logo, kepala sekolah, visi misi, kontak).</li>
-        <li>Isi <a href="{{ route('admin.resource.index', 'keunggulan') }}">keunggulan</a> dan <a href="{{ route('admin.resource.index', 'faq') }}">FAQ</a> untuk beranda.</li>
-        <li>Tambahkan <a href="{{ route('admin.resource.index', 'guru') }}">guru</a> dan <a href="{{ route('admin.resource.index', 'program') }}">program akademik</a>.</li>
+        @if (in_array(auth()->user()->role, ['super_admin', 'admin'], true))
+            <li>Lengkapi <a href="{{ route('admin.settings') }}">Pengaturan Sekolah</a> (logo, kepala sekolah, visi misi, kontak).</li>
+            <li>Isi <a href="{{ route('admin.resource.index', 'keunggulan') }}">keunggulan</a> dan <a href="{{ route('admin.resource.index', 'faq') }}">FAQ</a> untuk beranda.</li>
+            <li>Tambahkan <a href="{{ route('admin.resource.index', 'guru') }}">guru</a> dan <a href="{{ route('admin.resource.index', 'program') }}">program akademik</a>.</li>
+        @endif
         <li>Tulis <a href="{{ route('admin.resource.index', 'berita') }}">berita</a> dan unggah <a href="{{ route('admin.resource.index', 'galeri') }}">foto galeri</a>.</li>
-        <li>Atur jadwal dan informasi PPDB di Pengaturan Sekolah, lalu buka pendaftaran.</li>
+        @if (in_array(auth()->user()->role, ['super_admin', 'admin'], true))
+            <li>Atur jadwal dan informasi PPDB di Pengaturan Sekolah, lalu buka pendaftaran.</li>
+        @endif
     </ol>
 </div>
 @endsection

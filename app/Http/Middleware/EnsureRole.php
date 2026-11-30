@@ -15,7 +15,17 @@ class EnsureRole
     {
         $user = $request->user();
 
-        abort_unless($user && $user->is_active && in_array($user->role, $roles, true), 403);
+        if (! $user || ! $user->is_active) {
+            abort(403, 'Akun Anda tidak aktif. Silakan hubungi admin yayasan.');
+        }
+
+        if (! in_array($user->role, $roles, true)) {
+            if ($user->isParent() && ! in_array('parent', $roles, true)) {
+                abort(403, 'Anda sedang masuk menggunakan akun orang tua/wali PPDB. Keluar terlebih dahulu, lalu masuk melalui halaman login admin.');
+            }
+
+            abort(403, 'Peran akun Anda ('.$user->roleLabel().') tidak memiliki izin untuk mengakses halaman ini.');
+        }
 
         return $next($request);
     }

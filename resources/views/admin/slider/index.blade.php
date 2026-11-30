@@ -34,7 +34,7 @@
                     @endif
 
                     <form class="form" method="POST" action="{{ route('admin.slider.update', [$school, $p]) }}" enctype="multipart/form-data">
-                        @csrf @method('PUT')
+                        @csrf
                         <label>Keterangan
                             <input type="text" name="caption" value="{{ old('caption', $p->caption) }}" maxlength="120">
                         </label>

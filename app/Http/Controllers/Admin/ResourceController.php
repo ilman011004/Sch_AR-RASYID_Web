@@ -85,7 +85,11 @@ class ResourceController extends Controller
         $d = config("admin.resources.$resource");
 
         abort_unless($d, 404);
-        abort_unless(in_array($request->user()->role, $d['roles'], true), 403);
+        abort_unless(
+            in_array($request->user()->role, $d['roles'], true),
+            403,
+            'Peran akun Anda ('.$request->user()->roleLabel().') tidak memiliki izin untuk mengelola '.$d['label'].'. Gunakan akun Admin Sekolah atau Super Admin.'
+        );
 
         // Modul khusus yayasan: tidak ada untuk sekolah jenjang.
         if (($d['only'] ?? null) === 'foundation') {
@@ -118,7 +122,7 @@ class ResourceController extends Controller
         foreach ($d['fields'] as $f) {
             if ($f['type'] === 'image') {
                 $required = $creating && ! empty($f['required_on_create']) ? 'required' : 'nullable';
-                $rules[$f['name']] = $required.'|image|mimes:jpg,jpeg,png,webp|max:2048';
+                $rules[$f['name']] = $required.'|image|mimes:jpg,jpeg,png,webp|max:5120';
             } elseif ($f['type'] === 'video') {
                 $rules[$f['name']] = 'nullable|file|mimetypes:video/mp4,video/webm|max:'.($f['max_kb'] ?? 51200);
             } else {

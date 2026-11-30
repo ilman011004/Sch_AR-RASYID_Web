@@ -40,7 +40,7 @@ class SettingsController extends Controller
         $rules = [];
         foreach ($fields as $f) {
             $rules[$f['name']] = $f['type'] === 'image'
-                ? 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048'
+                ? 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120'
                 : ($f['rules'] ?? 'nullable');
         }
 

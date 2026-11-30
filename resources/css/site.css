@@ -1540,8 +1540,8 @@
     }
 
     .org-top .person {
-        flex: 0 1 285px;
-        width: min(285px, 100%);
+        flex: 0 1 268px;
+        width: min(268px, 100%);
     }
 
     .people {
@@ -1549,14 +1549,14 @@
         flex-wrap: wrap;
         justify-content: center;
         align-items: stretch;
-        gap: 1.5rem;
+        gap: 1.4rem;
         margin: 0;
     }
 
     .people .person {
-        flex: 0 1 calc((100% - 4.5rem) / 4);
-        max-width: 280px;
-        min-width: 220px;
+        flex: 0 1 calc((100% - 4.2rem) / 4);
+        max-width: 264px;
+        min-width: 215px;
     }
 
     .person {
@@ -1564,42 +1564,33 @@
         flex-direction: column;
         text-align: center;
         background: #fff;
-        padding: 0;
+        padding: .75rem .75rem 0;
         overflow: hidden;
-        border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+        border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
         border-radius: 18px;
-        box-shadow: 0 10px 26px -14px rgba(16, 24, 40, .14);
+        box-shadow: 0 8px 24px -14px rgba(16, 24, 40, .14);
         transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
     }
 
     .person--featured {
         border-top: 4px solid var(--accent-2, #f5b800);
-        box-shadow: 0 16px 36px -16px rgba(16, 24, 40, .2);
+        box-shadow: 0 14px 32px -16px rgba(16, 24, 40, .18);
     }
 
     .person:hover {
-        transform: translateY(-4px);
-        border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
-        box-shadow: 0 20px 38px -16px rgba(16, 24, 40, .2);
+        transform: translateY(-2px);
+        border-color: color-mix(in srgb, var(--ink) 26%, var(--line));
+        box-shadow: 0 16px 32px -16px rgba(16, 24, 40, .2);
     }
 
     .person-photo {
         position: relative;
         width: 100%;
-        aspect-ratio: 3 / 4;
+        aspect-ratio: 4 / 5;
         overflow: hidden;
-        background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 6%, #f8fafc), color-mix(in srgb, var(--primary) 11%, #eef2f6));
-        border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-    }
-
-    .person-bg {
-        position: absolute;
-        inset: -14%;
-        background-size: cover;
-        background-position: center;
-        filter: blur(22px) brightness(1.03) saturate(1.1);
-        opacity: .42;
-        pointer-events: none;
+        border-radius: 12px;
+        background: #fff;
+        border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
     }
 
     .person-photo img {
@@ -1608,13 +1599,13 @@
         display: block;
         width: 100%;
         height: 100%;
-        object-fit: contain;
-        object-position: center;
+        object-fit: cover;
+        object-position: center top;
         transition: transform .35s ease;
     }
 
     .person:hover .person-photo img {
-        transform: scale(1.02);
+        transform: scale(1.025);
     }
 
     .person-avatar {
@@ -1624,20 +1615,20 @@
         height: 100%;
         display: grid;
         place-items: center;
-        background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 14%, #fff), color-mix(in srgb, var(--primary) 6%, #f8fafc));
+        background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 10%, #fff), #f8fafc);
     }
 
     .person-avatar span {
-        width: 92px;
-        height: 92px;
+        width: 84px;
+        height: 84px;
         border-radius: 50%;
         display: grid;
         place-items: center;
-        font-size: 2.5rem;
+        font-size: 2.2rem;
         font-weight: 800;
-        color: var(--primary);
+        color: var(--ink);
         background: #fff;
-        box-shadow: 0 10px 24px -10px rgba(16, 24, 40, .18);
+        box-shadow: 0 10px 24px -10px rgba(16, 24, 40, .16);
     }
 
     .person-body {
@@ -1646,41 +1637,46 @@
         flex-direction: column;
         align-items: center;
         justify-content: flex-start;
-        gap: .4rem;
-        padding: 1.05rem 1rem 1.25rem;
+        gap: .45rem;
+        padding: 1rem .65rem 1.25rem;
     }
 
     .person-name {
         display: block;
         color: var(--ink);
-        font-size: 1rem;
+        font-size: .98rem;
         font-weight: 700;
         line-height: 1.35;
+        letter-spacing: -.01em;
         text-wrap: balance;
     }
 
     .person-role {
         display: inline-block;
         max-width: 100%;
-        padding: .24rem .78rem;
+        padding: .26rem .82rem;
         border-radius: 999px;
-        font-size: .8rem;
+        font-size: .78rem;
         font-weight: 600;
         line-height: 1.35;
-        color: var(--primary);
-        background: color-mix(in srgb, var(--primary) 9%, #fff);
+        color: var(--ink);
+        background: color-mix(in srgb, var(--ink) 8%, #fff);
+        border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     }
 
     .person--featured .person-role {
-        color: #5c4500;
+        color: #6b4b00;
         background: color-mix(in srgb, var(--accent-2, #f5b800) 24%, #fff);
+        border-color: color-mix(in srgb, var(--accent-2, #f5b800) 45%, transparent);
     }
 
     .person-subject {
         display: block;
-        font-size: .8rem;
+        margin-top: .1rem;
+        font-size: .82rem;
+        font-weight: 500;
         line-height: 1.4;
-        color: var(--muted);
+        color: #4b5563;
     }
 
     .avatar {
@@ -2037,8 +2033,33 @@
     }
 
     .people .person {
-        flex: 0 1 calc((100% - 3rem) / 3);
+        flex: 0 1 calc((100% - 2.8rem) / 3);
         min-width: 190px;
+    }
+}
+
+@media (min-width: 961px) and (max-width: 1180px) {
+    .bar {
+        gap: .6rem;
+    }
+
+    .brand-text b {
+        font-size: .95rem;
+    }
+
+    .nav a,
+    .nav .dropdown>button {
+        font-size: .86rem;
+        padding: .45rem .55rem;
+    }
+
+    .nav a.btn {
+        padding: .48rem .9rem;
+        margin-left: .35rem;
+    }
+
+    .nav a.btn.btn-outline {
+        padding: .44rem .8rem;
     }
 }
 
@@ -2150,12 +2171,18 @@
 
     .people .person {
         flex: 0 1 calc((100% - .9rem) / 2);
-        max-width: 260px;
+        max-width: 250px;
         min-width: 0;
+        padding: .5rem .5rem 0;
+        border-radius: 14px;
+    }
+
+    .person-photo {
+        border-radius: 10px;
     }
 
     .person-body {
-        padding: .85rem .7rem 1rem;
+        padding: .75rem .4rem .95rem;
     }
 
     .person-name {
