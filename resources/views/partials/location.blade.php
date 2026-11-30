@@ -7,7 +7,7 @@
     $mapEmbed = 'https://www.google.com/maps?q='.urlencode($mapQuery).'&hl=id&z=17&output=embed';
 
     if ($entity->whatsapp) {
-        $cta = 'https://wa.me/'.$entity->whatsapp;
+        $cta = 'https://wa.me/'.preg_replace('/[^0-9]/', '', $entity->whatsapp);
         $ctaBlank = true;
     } elseif ($entity->email) {
         $cta = 'mailto:'.$entity->email;
@@ -33,7 +33,7 @@
     .loc-list li { display: flex; gap: 1rem; align-items: flex-start; }
     .loc-ic { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; color: #bbf7d0; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .12); }
     .loc-ic svg { width: 24px; height: 24px; }
-    .loc-list small { display: block; text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 700; color: rgba(255, 255, 255, .62); margin-bottom: .15rem; }
+    .loc-list small { display: block; text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 700; color: rgba(255, 255, 255, .8); margin-bottom: .15rem; }
     .loc-list div > span, .loc-list div > a { display: block; color: #fff; text-decoration: none; line-height: 1.6; font-size: 1.02rem; font-weight: 500; }
     .loc-list a:hover { text-decoration: underline; }
     .loc-btn { display: inline-flex; align-items: center; gap: .6rem; margin-top: 2rem; padding: .95rem 1.8rem; border-radius: 999px; background: #d97706; color: #fff; font-family: inherit; font-weight: 700; text-decoration: none; box-shadow: 0 10px 24px rgba(0, 0, 0, .25); transition: transform .15s, filter .15s; }
@@ -57,7 +57,7 @@
             <ul class="loc-list">
                 <li>
                     <span class="loc-ic">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
                     </span>
                     <div>
                         <small>Alamat</small>
@@ -68,7 +68,7 @@
                 @if ($entity->phone)
                 <li>
                     <span class="loc-ic">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z"/></svg>
                     </span>
                     <div>
                         <small>Telepon</small>
@@ -80,7 +80,7 @@
                 @if ($entity->email)
                 <li>
                     <span class="loc-ic">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18a1 1 0 0 1 1 1v.5l-10 6.25L2 6.5V6a1 1 0 0 1 1-1Zm19 3.85V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.85l10 6.25 10-6.25Z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 5h18a1 1 0 0 1 1 1v.5l-10 6.25L2 6.5V6a1 1 0 0 1 1-1Zm19 3.85V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.85l10 6.25 10-6.25Z"/></svg>
                     </span>
                     <div>
                         <small>Email</small>
@@ -92,7 +92,7 @@
                 @if ($hours)
                 <li>
                     <span class="loc-ic">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 5v5.2l3.6 2.1-.8 1.3L11 13V7h2Z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 5v5.2l3.6 2.1-.8 1.3L11 13V7h2Z"/></svg>
                     </span>
                     <div>
                         <small>Jam Operasional</small>
@@ -105,7 +105,7 @@
             </ul>
 
             <a class="loc-btn" href="{{ $cta }}" @if ($ctaBlank) target="_blank" rel="noopener" @endif>
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18a1 1 0 0 1 1 1v.5l-10 6.25L2 6.5V6a1 1 0 0 1 1-1Zm19 3.85V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.85l10 6.25 10-6.25Z"/></svg>
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 5h18a1 1 0 0 1 1 1v.5l-10 6.25L2 6.5V6a1 1 0 0 1 1-1Zm19 3.85V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.85l10 6.25 10-6.25Z"/></svg>
                 Hubungi Kami Sekarang
             </a>
         </div>

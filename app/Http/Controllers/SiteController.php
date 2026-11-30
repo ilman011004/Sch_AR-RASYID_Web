@@ -33,15 +33,19 @@ class SiteController extends Controller
         $schoolIds = array_unique(array_filter([$school->id, $foundation?->id]));
 
         $news = Post::published()
+            ->with('school')
             ->whereIn('school_id', $schoolIds)
             ->latest('published_at')
             ->take(3)
             ->get();
 
-        $photos = Gallery::whereIn('school_id', $schoolIds)
+        $photos = Gallery::with('school')
+            ->whereIn('school_id', $schoolIds)
             ->latest()
             ->take(6)
             ->get();
+
+        $school->load('facilities');
 
         return view('site.home', [
             'school' => $school,
@@ -118,6 +122,7 @@ class SiteController extends Controller
         $schoolIds = array_unique(array_filter([$school->id, $foundation?->id]));
 
         $posts = Post::published()
+            ->with('school')
             ->whereIn('school_id', $schoolIds)
             ->when(in_array($type, ['berita', 'pengumuman'], true), fn ($q) => $q->where('type', $type))
             ->latest('published_at')
@@ -132,10 +137,12 @@ class SiteController extends Controller
         $foundation = School::foundation();
         $schoolIds = array_unique(array_filter([$school->id, $foundation?->id]));
 
-        // Buka tulisan milik jenjang ini atau milik yayasan
+        // Buka tulisan milik jenjang ini lebih dulu jika ada slug yang sama dengan yayasan
         $post = Post::published()
+            ->with('school')
             ->whereIn('school_id', $schoolIds)
             ->where('slug', $slug)
+            ->orderByRaw('CASE WHEN school_id = ? THEN 0 ELSE 1 END', [$school->id])
             ->firstOrFail();
 
         // Kotak samping: berita lain, lalu pengumuman lain (tanpa tulisan yang sedang dibuka)
@@ -165,7 +172,8 @@ class SiteController extends Controller
         $foundation = School::foundation();
         $schoolIds = array_unique(array_filter([$school->id, $foundation?->id]));
 
-        $photos = Gallery::whereIn('school_id', $schoolIds)
+        $photos = Gallery::with('school')
+            ->whereIn('school_id', $schoolIds)
             ->when(in_array($category, ['pembelajaran', 'acara', 'prestasi'], true), fn ($q) => $q->where('category', $category))
             ->latest()
             ->paginate(12)

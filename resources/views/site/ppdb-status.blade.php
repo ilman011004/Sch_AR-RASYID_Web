@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', 'Cek Status Pendaftaran — '.$school->name)
+@section('robots', 'noindex, nofollow')
 
 @section('content')
 <section class="page-title">
@@ -21,7 +22,7 @@
         <form method="post" action="{{ route('ppdb.check', $school) }}" class="form">
             @csrf
             <label>Nomor pendaftaran
-                <input type="text" name="reg_number" value="{{ old('reg_number') }}" required maxlength="50" placeholder="PPDB-2026-SD-0001">
+                <input type="text" name="reg_number" value="{{ old('reg_number') }}" required maxlength="50" placeholder="PPDB-{{ $school->ppdbYear() }}-{{ strtoupper($school->slug) }}-0001">
                 @error('reg_number')<span class="err">{{ $message }}</span>@enderror
             </label>
             <label>Tanggal lahir calon siswa

@@ -3,7 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Bukti Pendaftaran PPDB — {{ $r->reg_number }} — {{ $r->student_name }}</title>
+    <link rel="icon" href="{{ $school->logoUrl() ?: asset('favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -257,8 +260,9 @@
             <a href="{{ route('ppdb.status', $school) }}" class="btn-back">← Kembali ke Cek Status</a>
         </div>
         <div style="display:flex;gap:.8rem;align-items:center">
-            <button onclick="window.print()" class="btn-print">
-                <span>🖨️</span> Cetak / Simpan PDF
+            <button onclick="window.print()" class="btn-print" style="background: {{ $school->safeColor() }}">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+                Cetak / Simpan PDF
             </button>
         </div>
     </div>
@@ -267,13 +271,13 @@
         {{-- Kop Surat Resmi --}}
         <div class="kop">
             @if ($school->logoUrl())
-                <img src="{{ $school->logoUrl() }}" alt="Logo" class="kop-logo">
+                <img src="{{ $school->logoUrl() }}" alt="Logo {{ $school->name }}" class="kop-logo">
             @endif
             <div class="kop-text">
-                <div class="kop-yayasan">Yayasan Pendidikan dan Pengembangan Insani (YPPI) Ar-Rasyid</div>
+                <div class="kop-yayasan">{{ $school->foundation_name ?: config('school.foundation_name', 'Yayasan Pendidikan dan Pengembangan Insani (YPPI) Ar-Rasyid') }}</div>
                 <h1 class="kop-sekolah">{{ $school->name }}</h1>
                 <div class="kop-alamat">
-                    {{ $school->address ?: 'Segumbang, Kalimantan Selatan' }}<br>
+                    {{ $school->address ?: config('school.map.address') }}<br>
                     @if ($school->phone) Telp/WA: {{ $school->phone }} @endif
                     @if ($school->email) · Email: {{ $school->email }} @endif
                 </div>

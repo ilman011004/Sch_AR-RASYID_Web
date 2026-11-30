@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', 'Berita — '.$school->name)
+@section('description', 'Berita kegiatan dan pengumuman resmi terbaru dari '.$school->name.'.')
 
 @section('content')
 <section class="page-title">

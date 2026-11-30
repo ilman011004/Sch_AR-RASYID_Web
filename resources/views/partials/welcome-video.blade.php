@@ -45,7 +45,7 @@
     .sv h2 { color: #fff; font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.08; letter-spacing: -.03em; margin: 0; }
     .sv h2 em { font-style: normal; color: var(--accent-2, #f5b800); }
     .sv-sign { display: flex; align-items: center; gap: 1rem; margin-top: 2rem; }
-    .sv-avatar { flex: none; width: 64px; height: 64px; padding: 3px; border-radius: 50%; object-fit: cover; background: linear-gradient(135deg, var(--accent-2, #f5b800), color-mix(in srgb, var(--accent-2, #f5b800) 30%, #fff)); }
+    .sv-avatar { flex: none; width: 64px; height: 64px; padding: 3px; border-radius: 50%; object-fit: cover; object-position: center top; background: linear-gradient(135deg, var(--accent-2, #f5b800), color-mix(in srgb, var(--accent-2, #f5b800) 30%, #fff)); }
     .sv-who strong { display: block; color: #fff; font-size: 1.15rem; line-height: 1.3; }
     .sv-who span { display: block; margin-top: .15rem; font-size: .76rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2, #f5b800); }
 

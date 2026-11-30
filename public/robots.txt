@@ -1,5 +1,25 @@
 User-agent: *
-Disallow: /admin/
+Disallow: /admin
+Disallow: /up
 Disallow: /ppdb/formulir
+Disallow: /ppdb/masuk
+Disallow: /ppdb/daftar-akun
+Disallow: /ppdb/verifikasi
+Disallow: /ppdb/lupa-password
+Disallow: /ppdb/reset-password
+Disallow: /ppdb/berhasil
+Disallow: /ppdb/bukti/
+Disallow: /ppdb/kartu-ujian/
+Disallow: /ppdb/foto/
+Disallow: /*/ppdb/formulir
+Disallow: /*/ppdb/masuk
+Disallow: /*/ppdb/daftar-akun
+Disallow: /*/ppdb/verifikasi
+Disallow: /*/ppdb/lupa-password
+Disallow: /*/ppdb/reset-password
+Disallow: /*/ppdb/berhasil
+Disallow: /*/ppdb/bukti/
+Disallow: /*/ppdb/kartu-ujian/
+Disallow: /*/ppdb/foto/
 
 Sitemap: https://yppiarrasyid.or.id/sitemap.xml

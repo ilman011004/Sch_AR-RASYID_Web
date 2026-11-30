@@ -61,14 +61,16 @@ class PortalController extends Controller
     public function news(Request $request)
     {
         $source = $request->string('sumber')->toString();
+        $type = $request->query('jenis');
 
         $posts = Post::forPortal()
             ->when($source !== '', fn ($q) => $q->whereHas('school', fn ($s) => $s->where('slug', $source)))
+            ->when(in_array($type, ['berita', 'pengumuman'], true), fn ($q) => $q->where('type', $type))
             ->latest('published_at')
             ->paginate(9)
             ->withQueryString();
 
-        return view('portal.news', ['posts' => $posts, 'source' => $source]);
+        return view('portal.news', ['posts' => $posts, 'source' => $source, 'type' => $type]);
     }
 
     /** Detail tulisan milik yayasan. Tulisan jenjang dibuka di situs jenjangnya. */
@@ -84,14 +86,10 @@ class PortalController extends Controller
             ->where('type', 'pengumuman')
             ->latest('published_at')->take(5)->get();
 
-        $others = Post::forPortal()->where('id', '!=', $post->id)
-            ->latest('published_at')->take(5)->get();
-
         return view('portal.news-show', [
             'post' => $post,
             'otherNews' => $otherNews,
             'announcements' => $announcements,
-            'others' => $others,
         ]);
     }
 }

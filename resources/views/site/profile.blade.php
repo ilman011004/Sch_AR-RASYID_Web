@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', $title.' — '.$school->name)
+@section('description', $title.' '.$school->name.'. Mengenal sejarah, visi misi, struktur organisasi, serta tenaga pendidik dan kependidikan kami.')
 
 @section('content')
 <section class="page-title">
@@ -80,7 +81,7 @@
             @endif
 
             @if (empty($paras) && $milestones->isEmpty())
-                <p class="muted center">Belum diisi.</p>
+                <p class="muted center" style="padding:2rem 0">Informasi sejarah sekolah sedang dalam proses pembaruan.</p>
             @endif
         </div>
 
@@ -155,35 +156,64 @@
 
 @else
     {{-- Pegawai --}}
-    <section class="section">
+    <section class="section staff-page">
         <div class="wrap">
-            <div class="org-top">
-                @include('site._person', [
-                    'name' => $school->head_name,
-                    'role' => $school->head_title,
-                    'photo' => $school->head_photo,
-                ])
-            </div>
+            @if ($school->head_name || $school->head_photo)
+                <div class="staff-group staff-group--lead">
+                    <div class="sec-head">
+                        <span class="kicker">Pimpinan</span>
+                        <h2>{{ $school->head_title ?: 'Kepala Sekolah' }}</h2>
+                    </div>
+                    <div class="org-top">
+                        @include('site._person', [
+                            'name' => $school->head_name,
+                            'role' => $school->head_title ?: 'Kepala Sekolah',
+                            'photo' => $school->head_photo,
+                            'featured' => true,
+                        ])
+                    </div>
+                </div>
+            @endif
 
             @if ($educators->isEmpty() && $support->isEmpty())
                 <p class="muted center">Data pegawai belum diisi.</p>
             @endif
 
             @if ($educators->isNotEmpty())
-                <h2 class="center">Tenaga Pendidik</h2>
-                <div class="people">
-                    @foreach ($educators as $s)
-                        @include('site._person', ['name' => $s->name, 'role' => trim($s->position.($s->subject ? ' · '.$s->subject : '')), 'photo' => $s->photo])
-                    @endforeach
+                <div class="staff-group">
+                    <div class="sec-head">
+                        <span class="kicker">Guru &amp; Pengajar</span>
+                        <h2>Tenaga Pendidik</h2>
+                    </div>
+                    <div class="people">
+                        @foreach ($educators as $s)
+                            @include('site._person', [
+                                'name' => $s->name,
+                                'role' => $s->position,
+                                'subject' => $s->subject,
+                                'photo' => $s->photo,
+                            ])
+                        @endforeach
+                    </div>
                 </div>
             @endif
 
             @if ($support->isNotEmpty())
-                <h2 class="center">Tenaga Kependidikan</h2>
-                <div class="people">
-                    @foreach ($support as $s)
-                        @include('site._person', ['name' => $s->name, 'role' => trim($s->position.($s->subject ? ' · '.$s->subject : '')), 'photo' => $s->photo])
-                    @endforeach
+                <div class="staff-group">
+                    <div class="sec-head">
+                        <span class="kicker">Staf &amp; Layanan</span>
+                        <h2>Tenaga Kependidikan</h2>
+                    </div>
+                    <div class="people">
+                        @foreach ($support as $s)
+                            @include('site._person', [
+                                'name' => $s->name,
+                                'role' => $s->position,
+                                'subject' => $s->subject,
+                                'photo' => $s->photo,
+                            ])
+                        @endforeach
+                    </div>
                 </div>
             @endif
         </div>

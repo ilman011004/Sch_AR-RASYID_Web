@@ -85,7 +85,8 @@
                     @endunless
 
                     <form method="post" action="{{ route('admin.messages.destroy', $m->id) }}"
-                          onsubmit="return confirm('Hapus pesan dari {{ e($m->name) }}?')">
+                          data-confirm="Hapus pesan dari {{ $m->name }}?"
+                          onsubmit="return confirm(this.dataset.confirm)">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="danger">Hapus</button>

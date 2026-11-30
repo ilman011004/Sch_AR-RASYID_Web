@@ -40,7 +40,7 @@
     </a>
 
     @if (in_array(auth()->user()->role, ['super_admin', 'admin'], true))
-        <a class="stat-card card-teal" href="{{ auth()->user()->isSuperAdmin() ? route('admin.ppdb.all', ['status' => 'baru']) : route('admin.ppdb.index', ['status' => 'baru']) }}">
+        <a class="stat-card card-teal" href="{{ auth()->user()->isSuperAdmin() ? route('admin.ppdb.all', ['status' => 'diproses']) : route('admin.ppdb.index', ['status' => 'diproses']) }}">
             <div class="stat-card-head">
                 <span class="stat-icon">🎓</span>
                 <span class="stat-badge">PPDB</span>

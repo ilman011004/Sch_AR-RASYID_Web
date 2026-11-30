@@ -159,6 +159,183 @@ body .sec-head {
     transform: translateY(0) scale(.98);
 }
 
+/* ---------- Aksesibilitas: skip-link, fokus keyboard & kontrol navigasi ---------- */
+html {
+    scroll-behavior: smooth;
+}
+
+.skip-link {
+    position: fixed;
+    top: -100px;
+    left: 1rem;
+    z-index: 200;
+    padding: .7rem 1.2rem;
+    border-radius: 10px;
+    background: var(--ink, #163b4d);
+    color: #fff;
+    font-weight: 700;
+    font-size: .9rem;
+    text-decoration: none;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .25);
+    transition: top .18s ease;
+}
+
+.skip-link:focus {
+    top: 1rem;
+    color: #fff;
+}
+
+.tb-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .38rem;
+}
+
+.tb-link .ico {
+    width: .92rem;
+    height: .92rem;
+    opacity: .88;
+}
+
+.nav-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+}
+
+.nav-toggle .ico {
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+.nav-toggle .nav-ic-close {
+    display: none;
+}
+
+.nav-toggle[aria-expanded="true"] .nav-ic-open {
+    display: none;
+}
+
+.nav-toggle[aria-expanded="true"] .nav-ic-close {
+    display: inline-flex;
+}
+
+@media (max-width: 960px) {
+    .nav-toggle {
+        display: inline-flex;
+    }
+
+    .hero-page .site-top.menu-open .site-header {
+        background: #fff;
+        border-bottom-color: var(--line);
+        box-shadow: 0 6px 24px rgba(16, 24, 40, .08);
+    }
+
+    .hero-page .site-top.menu-open .brand-text b {
+        color: var(--ink);
+    }
+
+    .hero-page .site-top.menu-open .brand-text small {
+        color: var(--muted);
+        opacity: 1;
+    }
+
+    .hero-page .site-top.menu-open .nav-toggle {
+        color: var(--ink);
+        border-color: var(--line);
+    }
+}
+
+.nav .dropdown.is-open .dropdown-menu {
+    display: block;
+}
+
+.menu-ic-link,
+.menu-ic-logout {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+}
+
+.menu-ic-link .ico,
+.menu-ic-logout .ico {
+    width: 1.05rem;
+    height: 1.05rem;
+}
+
+.menu-ic-logout {
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: .55rem .8rem;
+    color: #dc2626;
+    font: 600 .9rem/1.3 inherit;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.menu-ic-logout:hover {
+    background: #fef2f2;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .48rem;
+}
+
+.btn .ico {
+    width: 1.05rem;
+    height: 1.05rem;
+}
+
+.pager .disabled {
+    color: #64748b;
+}
+
+/* Tombol kembali ke atas */
+.back-top {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.35rem;
+    z-index: 45;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .25);
+    background: var(--ink, #163b4d);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, .45);
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease, background .2s ease;
+}
+
+.back-top.show {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+}
+
+.back-top:hover {
+    background: var(--primary, #0f766e);
+    transform: translateY(-2px);
+}
+
+.back-top .ico {
+    width: 1.3rem;
+    height: 1.3rem;
+}
+
 /* ---------- Aksesibilitas: fokus keyboard terlihat ---------- */
 a:focus-visible,
 button:focus-visible,

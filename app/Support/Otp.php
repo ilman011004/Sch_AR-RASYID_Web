@@ -61,11 +61,17 @@ class Otp
             default => 'Pendaftaran',
         };
 
+        $ignoreNote = match ($purpose) {
+            'reset_password' => 'Abaikan email ini jika Anda tidak meminta reset kata sandi.',
+            'login' => 'Abaikan email ini jika Anda tidak mencoba masuk ke akun.',
+            default => 'Abaikan email ini jika Anda tidak melakukan pendaftaran.',
+        };
+
         try {
             Mail::raw(
                 "Kode verifikasi {$label} {$schoolName}: {$code}\n\n"
                 .'Berlaku '.self::TTL_MINUTES." menit. Jangan bagikan kode ini kepada siapa pun.\n"
-                .'Abaikan email ini jika Anda tidak meminta reset kata sandi.',
+                .$ignoreNote,
                 fn ($m) => $m->to($email)->subject("Kode Verifikasi {$label} — {$schoolName}")
             );
         } catch (\Throwable $e) {
@@ -78,32 +84,35 @@ class Otp
         return 'sent';
     }
 
-    /** Kode benar = kode langsung dihabiskan (sekali pakai). */
+    /** Kode benar = kode langsung dihabiskan (sekali pakai), dikunci dalam transaksi. */
     public static function verify(string $email, string $purpose, string $code): bool
     {
         $email = self::normalize($email);
 
-        $row = DB::table('otps')
-            ->where('email', $email)
-            ->where('purpose', $purpose)
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', now())
-            ->latest('id')
-            ->first();
+        return DB::transaction(function () use ($email, $purpose, $code) {
+            $row = DB::table('otps')
+                ->where('email', $email)
+                ->where('purpose', $purpose)
+                ->whereNull('consumed_at')
+                ->where('expires_at', '>', now())
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
 
-        if (! $row || $row->attempts >= self::MAX_ATTEMPTS) {
-            return false;
-        }
+            if (! $row || $row->attempts >= self::MAX_ATTEMPTS) {
+                return false;
+            }
 
-        DB::table('otps')->where('id', $row->id)->increment('attempts');
+            DB::table('otps')->where('id', $row->id)->increment('attempts');
 
-        if (! Hash::check(trim($code), $row->code_hash)) {
-            return false;
-        }
+            if (! Hash::check(trim($code), $row->code_hash)) {
+                return false;
+            }
 
-        DB::table('otps')->where('id', $row->id)->update(['consumed_at' => now()]);
+            DB::table('otps')->where('id', $row->id)->update(['consumed_at' => now()]);
 
-        return true;
+            return true;
+        });
     }
 
     // --- Khusus register: ingat email yang sudah terverifikasi di session ---

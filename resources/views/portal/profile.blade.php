@@ -1,6 +1,7 @@
 @extends('layouts.portal')
 
 @section('title', $title.' — '.$foundation->name)
+@section('description', $title.' '.$foundation->name.'. Profil resmi, sejarah, visi misi, struktur organisasi, dan pengurus yayasan.')
 
 @section('content')
 <section class="page-title">
@@ -19,7 +20,7 @@
             @if ($foundation->history)
                 <div class="prose">{!! nl2br(e($foundation->history)) !!}</div>
             @else
-                <p class="muted">Belum diisi.</p>
+                <p class="muted center" style="padding:2rem 0">Informasi sejarah lembaga sedang dalam proses pembaruan.</p>
             @endif
         </div>
     </section>
@@ -47,27 +48,43 @@
 
 @else
     {{-- Pegawai --}}
-    <section class="section">
+    <section class="section staff-page">
         <div class="wrap">
-            <div class="org-top">
-                @include('site._person', [
-                    'name' => $foundation->head_name,
-                    'role' => $foundation->head_title,
-                    'photo' => $foundation->head_photo,
-                ])
-            </div>
+            @if ($foundation->head_name || $foundation->head_photo)
+                <div class="staff-group staff-group--lead">
+                    <div class="sec-head">
+                        <span class="kicker">Pimpinan</span>
+                        <h2>{{ $foundation->head_title ?: 'Ketua Yayasan' }}</h2>
+                    </div>
+                    <div class="org-top">
+                        @include('site._person', [
+                            'name' => $foundation->head_name,
+                            'role' => $foundation->head_title ?: 'Ketua Yayasan',
+                            'photo' => $foundation->head_photo,
+                            'featured' => true,
+                        ])
+                    </div>
+                </div>
+            @endif
 
             @if ($staff->isEmpty())
                 <p class="muted center">Data pegawai belum diisi.</p>
             @else
-                <div class="people">
-                    @foreach ($staff as $s)
-                        @include('site._person', [
-                            'name' => $s->name,
-                            'role' => trim($s->position.($s->subject ? ' · '.$s->subject : '')),
-                            'photo' => $s->photo,
-                        ])
-                    @endforeach
+                <div class="staff-group">
+                    <div class="sec-head">
+                        <span class="kicker">Tim Yayasan</span>
+                        <h2>Pengurus &amp; Pegawai</h2>
+                    </div>
+                    <div class="people">
+                        @foreach ($staff as $s)
+                            @include('site._person', [
+                                'name' => $s->name,
+                                'role' => $s->position,
+                                'subject' => $s->subject,
+                                'photo' => $s->photo,
+                            ])
+                        @endforeach
+                    </div>
                 </div>
             @endif
         </div>

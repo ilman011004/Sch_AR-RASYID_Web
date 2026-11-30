@@ -11,12 +11,14 @@
             <p class="muted small" style="margin:0">{{ $r->reg_number }}</p>
         </div>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-            <a class="btn btn-sm btn-outline" href="{{ route('ppdb.print', [$r->school, $r->reg_number]) }}" target="_blank" style="padding:.4rem .9rem;font-size:.82rem;font-weight:700">
-                <span>📄</span> Bukti Pendaftaran
+            <a class="btn btn-sm btn-outline" href="{{ route('ppdb.print', [$r->school, $r->reg_number]) }}" target="_blank" rel="noopener" style="padding:.45rem .9rem;font-size:.82rem;font-weight:700">
+                @include('partials.icon', ['name' => 'file-text'])
+                <span>Bukti Pendaftaran</span>
             </a>
-            @if ($stage >= 2)
-                <a class="btn btn-sm" href="{{ route('ppdb.card', [$r->school, $r->reg_number]) }}" target="_blank" style="padding:.4rem .9rem;font-size:.82rem;font-weight:700;background:#0f766e;border-color:#0f766e">
-                    <span>📇</span> Cetak Kartu Ujian Seleksi
+            @if ($stage >= 2 && $r->status !== 'ditolak')
+                <a class="btn btn-sm" href="{{ route('ppdb.card', [$r->school, $r->reg_number]) }}" target="_blank" rel="noopener" style="padding:.45rem .9rem;font-size:.82rem;font-weight:700;background:var(--primary);border-color:var(--primary)">
+                    @include('partials.icon', ['name' => 'id-card'])
+                    <span>Cetak Kartu Ujian Seleksi</span>
                 </a>
             @endif
         </div>

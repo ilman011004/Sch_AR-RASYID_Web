@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', 'Pendaftaran Siswa Baru — '.$school->name)
+@section('description', 'Informasi lengkap pendaftaran siswa baru (PPDB) '.$school->name.', syarat, alur, jadwal, dan pendaftaran online.')
 
 @section('content')
 @php
@@ -93,7 +94,8 @@
                 <div class="btns">
                     <a class="btn btn-outline" href="{{ route('ppdb.status', $school) }}">Cek status pendaftaran</a>
                     @if ($school->whatsapp)
-                        <a class="btn btn-outline" href="https://wa.me/{{ $school->whatsapp }}" target="_blank" rel="noopener">Tanya lewat WhatsApp</a>
+                        @php $cleanWaPpdb = preg_replace('/[^0-9]/', '', $school->whatsapp); @endphp
+                        <a class="btn btn-outline" href="https://wa.me/{{ $cleanWaPpdb }}" target="_blank" rel="noopener">Tanya lewat WhatsApp</a>
                     @endif
                 </div>
             </div>

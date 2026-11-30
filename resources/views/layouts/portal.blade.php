@@ -14,17 +14,49 @@
     if (! str_contains($bodyClass, 'hero-page') && str_contains($pageContent, 'class="page-title"')) {
         $bodyClass = trim($bodyClass.' hero-page');
     }
+    $pageTitle = trim($__env->yieldContent('title')) ?: $foundation->name;
+    $pageDesc = trim($__env->yieldContent('description')) ?: \Illuminate\Support\Str::limit((string) ($foundation->description ?: $foundation->tagline), 155);
+    $canonicalUrl = trim($__env->yieldContent('canonical')) ?: (request()->query('page') ? request()->fullUrl() : url()->current());
+    $ogType = trim($__env->yieldContent('og_type')) ?: 'website';
+    $ogImage = trim($__env->yieldContent('og_image')) ?: $foundation->logoUrl();
+    $robotsMeta = trim($__env->yieldContent('robots')) ?: 'index, follow';
+    $cleanTopPhone = $foundation->phone ? preg_replace('/[^0-9+]/', '', $foundation->phone) : null;
+    $cleanTopWa = $foundation->whatsapp ? preg_replace('/[^0-9]/', '', $foundation->whatsapp) : null;
 @endphp
 <!doctype html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', $foundation->name)</title>
-    <meta name="description" content="@yield('description', \Illuminate\Support\Str::limit((string) $foundation->description, 150))">
-    <link rel="canonical" href="{{ url()->current() }}">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="robots" content="{{ $robotsMeta }}">
+    <meta name="theme-color" content="{{ $foundation->safeColor() }}">
+    <title>{{ $pageTitle }}</title>
+    <meta name="description" content="{{ $pageDesc }}">
+    <link rel="canonical" href="{{ $canonicalUrl }}">
+
+    {{-- Open Graph & Twitter Card untuk pratinjau tautan di WhatsApp, Facebook, X, LinkedIn --}}
+    <meta property="og:type" content="{{ $ogType }}">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:site_name" content="{{ $foundation->name }}">
+    <meta property="og:title" content="{{ $pageTitle }}">
+    <meta property="og:description" content="{{ $pageDesc }}">
+    <meta property="og:url" content="{{ $canonicalUrl }}">
+    @if ($ogImage)
+        <meta property="og:image" content="{{ $ogImage }}">
+    @endif
+    <meta name="twitter:card" content="{{ $ogImage ? 'summary_large_image' : 'summary' }}">
+    <meta name="twitter:title" content="{{ $pageTitle }}">
+    <meta name="twitter:description" content="{{ $pageDesc }}">
+    @if ($ogImage)
+        <meta name="twitter:image" content="{{ $ogImage }}">
+    @endif
+
     @if ($foundation->logoUrl())
         <link rel="icon" href="{{ $foundation->logoUrl() }}">
+        <link rel="apple-touch-icon" href="{{ $foundation->logoUrl() }}">
+    @else
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @endif
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,7 +64,7 @@
     @vite('resources/css/site.css')
     <style>:root { --primary: {{ $foundation->safeColor() }}; }</style>
 
-    {{-- Structured Data (Schema.org / JSON-LD) untuk Google Organization --}}
+    {{-- Structured Data (Schema.org / JSON-LD) --}}
     @php
         $sameAs = [];
         foreach ($socials as $k => $l) {
@@ -44,7 +76,7 @@
             '@context' => 'https://schema.org',
             '@type' => 'EducationalOrganization',
             'name' => $foundation->name,
-            'url' => url('/'),
+            'url' => route('portal'),
             'logo' => $foundation->logoUrl() ?: null,
             'description' => $foundation->description ?: $foundation->tagline,
             'telephone' => $foundation->phone ?: null,
@@ -57,9 +89,8 @@
             'sameAs' => !empty($sameAs) ? array_values($sameAs) : null,
         ];
     @endphp
-    <script type="application/ld+json">
-        {!! json_encode(array_filter($jsonLd), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
-    </script>
+    <script type="application/ld+json">{!! json_encode(array_filter($jsonLd), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    @stack('head')
 
     {{-- Navbar transparan di atas hero / banner judul (kelas hero-page dipasang otomatis, lihat bagian atas file) --}}
     <style>
@@ -145,7 +176,7 @@
 
     {{-- Aksen hijau permanen (tidak ikut warna utama dari pengaturan admin). Ubah --accent untuk mengganti hijaunya. --}}
     <style>
-        :root { --accent: #22a06b; --accent-2: #f5b800; }
+        :root { --accent: #157a55; --accent-2: #f5b800; }
 
         /* Tombol utama di hero */
         .hero .btn:not(.btn-outline) { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -182,15 +213,16 @@
     </style>
 </head>
 <body class="{{ $bodyClass }}">
+<a class="skip-link" href="#main-content">Lewati ke konten utama</a>
 
 <div class="site-top" data-site-top>
 
 <div class="topbar">
     <div class="wrap">
         <div class="group">
-            @if ($foundation->phone)<span>📞 {{ $foundation->phone }}</span>@endif
-            @if ($foundation->email)<a href="mailto:{{ $foundation->email }}">✉ {{ $foundation->email }}</a>@endif
-            @if ($foundation->whatsapp)<a href="https://wa.me/{{ $foundation->whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>@endif
+            @if ($foundation->phone)<a class="tb-link" href="tel:{{ $cleanTopPhone }}">@include('partials.icon', ['name' => 'phone'])<span>{{ $foundation->phone }}</span></a>@endif
+            @if ($foundation->email)<a class="tb-link" href="mailto:{{ $foundation->email }}">@include('partials.icon', ['name' => 'mail'])<span>{{ $foundation->email }}</span></a>@endif
+            @if ($cleanTopWa)<a class="tb-link" href="https://wa.me/{{ $cleanTopWa }}" target="_blank" rel="noopener">@include('partials.icon', ['name' => 'message-circle'])<span>WhatsApp</span></a>@endif
         </div>
         <div class="group">
             @foreach ($socials as $key => $label)
@@ -214,13 +246,16 @@
             </span>
         </a>
 
-        <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" data-nav-toggle>☰</button>
+        <button class="nav-toggle" type="button" aria-label="Buka menu navigasi" aria-controls="site-nav" aria-expanded="false" data-nav-toggle>
+            <span class="nav-ic-open">@include('partials.icon', ['name' => 'menu'])</span>
+            <span class="nav-ic-close">@include('partials.icon', ['name' => 'x'])</span>
+        </button>
 
-        <nav class="nav" data-nav>
+        <nav class="nav" id="site-nav" aria-label="Navigasi utama" data-nav>
             <a href="{{ route('portal') }}" @class(['active' => request()->routeIs('portal')])>Beranda</a>
 
             <div class="dropdown">
-                <button type="button" @class(['active' => request()->routeIs('portal.profile')])>Profil</button>
+                <button type="button" aria-haspopup="true" aria-expanded="false" @class(['active' => request()->routeIs('portal.profile')])>Profil</button>
                 <div class="dropdown-menu">
                     @foreach ($profilePages as $key => $label)
                         <a href="{{ route('portal.profile', $key) }}">{{ $label }}</a>
@@ -229,7 +264,7 @@
             </div>
 
             <div class="dropdown">
-                <button type="button">Jenjang</button>
+                <button type="button" aria-haspopup="true" aria-expanded="false">Jenjang</button>
                 <div class="dropdown-menu">
                     @foreach ($jenjang as $s)
                         @if ($s->is_active)
@@ -242,7 +277,7 @@
             </div>
 
             <div class="dropdown">
-                <button type="button" @class(['active' => request()->routeIs('portal.spmb', 'portal.announcements')])>Info SPMB</button>
+                <button type="button" aria-haspopup="true" aria-expanded="false" @class(['active' => request()->routeIs('portal.spmb', 'portal.announcements')])>Info SPMB</button>
                 <div class="dropdown-menu">
                     <a href="{{ route('portal.spmb') }}">Pendaftaran</a>
                     <a href="{{ route('portal.announcements') }}">Pengumuman</a>
@@ -256,7 +291,7 @@
 
 </div>
 
-<main>
+<main id="main-content" tabindex="-1">
     {!! $pageContent !!}
 </main>
 
@@ -325,23 +360,92 @@
     </div>
 </footer>
 
+<button type="button" class="back-top" data-back-top aria-label="Kembali ke atas" title="Kembali ke atas">
+    @include('partials.icon', ['name' => 'chevron-up'])
+</button>
+
+@include('partials.maintenance-banner')
+
 <script>
     (function () {
+        var top = document.querySelector('[data-site-top]');
         var btn = document.querySelector('[data-nav-toggle]');
         var nav = document.querySelector('[data-nav]');
+        var backTop = document.querySelector('[data-back-top]');
+
+        function closeNav() {
+            if (!btn || !nav) return;
+            nav.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            btn.setAttribute('aria-label', 'Buka menu navigasi');
+            if (top) top.classList.remove('menu-open');
+        }
+
+        function closeDropdowns(except) {
+            document.querySelectorAll('.nav .dropdown.is-open').forEach(function (dd) {
+                if (dd === except) return;
+                dd.classList.remove('is-open');
+                var trigger = dd.querySelector(':scope > button');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            });
+        }
+
         if (btn && nav) {
             btn.addEventListener('click', function () {
                 var open = nav.classList.toggle('open');
                 btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                btn.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+                if (top) top.classList.toggle('menu-open', open);
+            });
+
+            nav.querySelectorAll('a[href]').forEach(function (a) {
+                a.addEventListener('click', closeNav);
             });
         }
 
-        // Navbar transparan -> putih saat halaman di-scroll (halaman hero dan banner judul)
-        var top = document.querySelector('[data-site-top]');
-        if (top && document.body.classList.contains('hero-page')) {
-            var onScroll = function () { top.classList.toggle('scrolled', window.scrollY > 40); };
-            onScroll();
-            window.addEventListener('scroll', onScroll, { passive: true });
+        document.querySelectorAll('.nav .dropdown > button').forEach(function (trigger) {
+            trigger.addEventListener('click', function (e) {
+                if (window.innerWidth <= 960) return;
+                e.stopPropagation();
+                var dd = trigger.closest('.dropdown');
+                var willOpen = !dd.classList.contains('is-open');
+                closeDropdowns(willOpen ? dd : null);
+                dd.classList.toggle('is-open', willOpen);
+                trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            });
+        });
+
+        document.addEventListener('click', function (e) {
+            if (nav && btn && nav.classList.contains('open') && !nav.contains(e.target) && !btn.contains(e.target)) {
+                closeNav();
+            }
+            if (!e.target.closest('.nav .dropdown')) {
+                closeDropdowns(null);
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeNav();
+                closeDropdowns(null);
+            }
+        });
+
+        var onScroll = function () {
+            if (top && document.body.classList.contains('hero-page')) {
+                top.classList.toggle('scrolled', window.scrollY > 40);
+            }
+            if (backTop) {
+                backTop.classList.toggle('show', window.scrollY > 460);
+            }
+        };
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        if (backTop) {
+            backTop.addEventListener('click', function () {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
         }
     })();
 </script>

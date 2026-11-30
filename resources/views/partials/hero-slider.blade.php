@@ -42,9 +42,26 @@
     .hbg-btn.prev { left: 1.2rem; }
     .hbg-btn.next { right: 1.2rem; }
 
-    .hbg-dots { position: absolute; z-index: 3; left: 0; right: 0; bottom: 5rem; display: flex; justify-content: center; gap: .5rem; }
-    .hbg-dots button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; background: rgba(255, 255, 255, .5); transition: width .25s, background .25s; }
+    .hbg-dots { position: absolute; z-index: 3; left: 0; right: 0; bottom: 5rem; display: flex; justify-content: center; gap: .5rem; pointer-events: none; }
+    .hbg-dots button { pointer-events: auto; width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; background: rgba(255, 255, 255, .5); transition: width .25s, background .25s; }
     .hbg-dots button.on { width: 30px; background: #fff; }
+
+    .hbg-sound {
+        position: absolute; z-index: 4; left: 1.4rem; bottom: 5rem;
+        display: none; align-items: center; gap: .45rem;
+        height: 42px; padding: 0 .95rem 0 .75rem; border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, .45);
+        background: rgba(0, 0, 0, .34); color: #fff;
+        font-family: inherit; font-size: .82rem; font-weight: 600; line-height: 1;
+        cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+        transition: background .2s, border-color .2s;
+    }
+    .hbg-sound.on { display: inline-flex; }
+    .hbg-sound:hover { background: rgba(0, 0, 0, .55); border-color: rgba(255, 255, 255, .75); }
+    .hbg-sound svg { width: 18px; height: 18px; flex: none; }
+    .hbg-sound .ico-on { display: none; }
+    .hbg-sound.unmuted .ico-off { display: none; }
+    .hbg-sound.unmuted .ico-on { display: block; }
 
     .hbg-cap { position: absolute; z-index: 3; right: 1.6rem; bottom: 5rem; max-width: 320px; text-align: right; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .5); display: none; }
     .hbg-cap.on { display: block; }
@@ -55,6 +72,11 @@
         .hero:has(.hbg) { min-height: 560px; }
         .hbg-btn { display: none; }
         .hbg-cap { display: none !important; }
+        .hbg-sound { left: 1rem; bottom: 4.6rem; }
+    }
+    @media (max-width: 520px) {
+        .hbg-sound { width: 40px; height: 40px; padding: 0; justify-content: center; }
+        .hbg-sound span { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
         .hbg-slide, .hbg-slide img { transition: none; }
@@ -120,6 +142,20 @@
             @endforeach
         </div>
     @endif
+
+    <button type="button" class="hbg-sound" data-sound aria-label="Nyalakan suara video" aria-pressed="false" title="Nyalakan suara video">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4V5z"/>
+            <line x1="22" y1="9" x2="16" y2="15"/>
+            <line x1="16" y1="9" x2="22" y2="15"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4V5z"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <span data-sound-label>Nyalakan suara</span>
+    </button>
 </div>
 
 <script>
@@ -128,62 +164,299 @@
             var slides = [].slice.call(root.querySelectorAll('.hbg-slide'));
             var caps = [].slice.call(root.querySelectorAll('[data-cap]'));
             var dots = [].slice.call(root.querySelectorAll('.hbg-dots button'));
-            var n = slides.length, i = 0, timer = null;
+            var soundBtn = root.querySelector('[data-sound]');
+            var soundLabel = root.querySelector('[data-sound-label]');
+            var n = slides.length, i = 0, timer = null, ytPoll = null, ytConnected = false, initialized = false;
+            var userMuted = false, isMuted = true, autoUnmuteTried = false, tryingAutoUnmute = false, autoUnmuteTimer = null;
+
+            function stopYtPoll() {
+                if (ytPoll) {
+                    clearInterval(ytPoll);
+                    ytPoll = null;
+                }
+            }
+
+            function sendYtCommand(f, id, func, args) {
+                if (!f || !f.contentWindow) return;
+                try {
+                    f.contentWindow.postMessage(JSON.stringify({
+                        event: 'command',
+                        func: func,
+                        args: args || [],
+                        id: id,
+                        channel: 'widget'
+                    }), '*');
+                } catch (_) {}
+            }
+
+            function sendYtSubscribe(f, id) {
+                if (!f || !f.contentWindow) return;
+                try {
+                    f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: id, channel: 'widget' }), '*');
+                } catch (_) {}
+                sendYtCommand(f, id, 'addEventListener', ['onStateChange']);
+                sendYtCommand(f, id, 'addEventListener', ['onError']);
+            }
+
+            function startYtHandshake(f, id) {
+                stopYtPoll();
+                ytConnected = false;
+                if (!f) return;
+                var tries = 0;
+                sendYtSubscribe(f, id);
+                ytPoll = setInterval(function () {
+                    tries++;
+                    if (ytConnected || slides[i].querySelector('[data-yt]') !== f || tries > 40) {
+                        stopYtPoll();
+                        return;
+                    }
+                    sendYtSubscribe(f, id);
+                }, 400);
+            }
+
+            function updateSoundBtn() {
+                if (!soundBtn) return;
+                var hasMedia = !!slides[i].querySelector('video, [data-yt]');
+                soundBtn.classList.toggle('on', hasMedia);
+                soundBtn.classList.toggle('unmuted', !isMuted);
+                soundBtn.setAttribute('aria-pressed', isMuted ? 'false' : 'true');
+                var label = isMuted ? 'Nyalakan suara' : 'Bisukan';
+                var aria = isMuted ? 'Nyalakan suara video' : 'Matikan suara video';
+                soundBtn.setAttribute('aria-label', aria);
+                soundBtn.setAttribute('title', aria);
+                if (soundLabel) soundLabel.textContent = label;
+            }
+
+            function tryAutoUnmuteYt(f, id) {
+                if (userMuted || autoUnmuteTried || !f) return;
+                autoUnmuteTried = true;
+                tryingAutoUnmute = true;
+                sendYtCommand(f, id, 'unMute');
+                sendYtCommand(f, id, 'setVolume', [100]);
+                sendYtCommand(f, id, 'playVideo');
+                clearTimeout(autoUnmuteTimer);
+                autoUnmuteTimer = setTimeout(function () {
+                    tryingAutoUnmute = false;
+                }, 1800);
+            }
+
+            function ytSrc(f) {
+                var src = f.dataset.src;
+                if (window.location.origin && window.location.origin.indexOf('http') === 0) {
+                    src += '&origin=' + encodeURIComponent(window.location.origin);
+                }
+                return src;
+            }
 
             function schedule() {
                 clearTimeout(timer);
                 if (n < 2) return;
-                // Video/YouTube: pindah saat selesai (cadangan 45 detik). Foto: 5,5 detik.
+                // Foto: 5,5 detik. Video/YouTube: tidak dibatasi timer, pindah otomatis setelah durasi penuh selesai.
                 var hasMedia = slides[i].querySelector('video, [data-yt]');
-                timer = setTimeout(next, hasMedia ? 45000 : 5500);
+                if (!hasMedia) {
+                    timer = setTimeout(next, 5500);
+                }
             }
 
             function show(k) {
-                i = (k + n) % n;
+                var target = (k + n) % n;
+                if (initialized && target === i) return;
+                initialized = true;
+                i = target;
+                clearTimeout(timer);
+                clearTimeout(autoUnmuteTimer);
+                stopYtPoll();
+                ytConnected = false;
+                autoUnmuteTried = false;
+                tryingAutoUnmute = false;
+
                 slides.forEach(function (s, j) {
                     s.classList.toggle('on', j === i);
 
                     var f = s.querySelector('[data-yt]');
                     if (f) {
-                        if (j === i) { if (!f.getAttribute('src')) f.setAttribute('src', f.dataset.src); }
-                        else f.removeAttribute('src'); // hentikan video yang tidak tampil
+                        if (j === i) {
+                            isMuted = true;
+                            f.style.visibility = '';
+                            if (f.dataset.loaded !== '1') {
+                                f.dataset.loaded = '1';
+                                f.setAttribute('src', ytSrc(f));
+                            }
+                            startYtHandshake(f, j + 1);
+                        } else if (f.dataset.loaded === '1') {
+                            f.dataset.loaded = '';
+                            f.style.visibility = 'hidden';
+                            f.setAttribute('src', 'about:blank'); // hentikan video yang tidak tampil
+                        }
                         return;
                     }
 
                     var v = s.querySelector('video');
                     if (!v) return;
                     if (j === i) {
-                        v.currentTime = 0;
+                        try { v.currentTime = 0; } catch (_) {}
+                        v.muted = userMuted;
+                        if (!userMuted) v.volume = 1;
+                        isMuted = v.muted;
                         var p = v.play();
-                        if (p && p.catch) p.catch(function () {});
+                        if (p && p.then) {
+                            p.then(function () {
+                                if (slides[i] === s) {
+                                    isMuted = v.muted;
+                                    updateSoundBtn();
+                                }
+                            }).catch(function () {
+                                if (slides[i] !== s) return;
+                                if (!v.muted && !v.error) {
+                                    // Browser memblokir autoplay bersuara: putar senyap dulu, tombol suara siap diklik
+                                    v.muted = true;
+                                    isMuted = true;
+                                    updateSoundBtn();
+                                    var p2 = v.play();
+                                    if (p2 && p2.catch) p2.catch(function () {});
+                                } else if (v.error && n > 1) {
+                                    clearTimeout(timer);
+                                    timer = setTimeout(next, 5500);
+                                }
+                            });
+                        }
                     } else {
                         v.pause();
                     }
                 });
                 caps.forEach(function (c, j) { c.classList.toggle('on', j === i && c.textContent.trim() !== ''); });
                 dots.forEach(function (d, j) { d.classList.toggle('on', j === i); });
+                updateSoundBtn();
                 schedule();
             }
 
             function next() { show(i + 1); }
 
-            slides.forEach(function (s) {
+            if (soundBtn) {
+                soundBtn.addEventListener('click', function () {
+                    var s = slides[i];
+                    var f = s && s.querySelector('[data-yt]');
+                    var v = s && s.querySelector('video');
+
+                    if (f) {
+                        tryingAutoUnmute = false;
+                        autoUnmuteTried = true;
+                        if (isMuted) {
+                            userMuted = false;
+                            isMuted = false;
+                            sendYtCommand(f, i + 1, 'unMute');
+                            sendYtCommand(f, i + 1, 'setVolume', [100]);
+                            sendYtCommand(f, i + 1, 'playVideo');
+                        } else {
+                            userMuted = true;
+                            isMuted = true;
+                            sendYtCommand(f, i + 1, 'mute');
+                        }
+                        updateSoundBtn();
+                        return;
+                    }
+
+                    if (v) {
+                        if (v.muted) {
+                            userMuted = false;
+                            v.muted = false;
+                            v.volume = 1;
+                            if (v.paused) {
+                                var p = v.play();
+                                if (p && p.catch) p.catch(function () {});
+                            }
+                        } else {
+                            userMuted = true;
+                            v.muted = true;
+                        }
+                        isMuted = v.muted;
+                        updateSoundBtn();
+                    }
+                });
+            }
+
+            slides.forEach(function (s, idx) {
                 var v = s.querySelector('video');
-                if (v && n > 1) v.addEventListener('ended', next);
+                if (v) {
+                    if (n > 1) {
+                        v.addEventListener('ended', function () {
+                            if (slides[i] === s) next();
+                        });
+                        var onVideoError = function () {
+                            if (slides[i] === s) {
+                                clearTimeout(timer);
+                                timer = setTimeout(next, 5500);
+                            }
+                        };
+                        v.addEventListener('error', onVideoError);
+                        var srcEl = v.querySelector('source');
+                        if (srcEl) srcEl.addEventListener('error', onVideoError);
+                    }
+                }
 
                 var f = s.querySelector('[data-yt]');
-                if (f && n > 1) f.addEventListener('load', function () {
-                    // minta YouTube mengirim event status pemutaran
-                    f.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
-                });
+                if (f) {
+                    f.addEventListener('load', function () {
+                        if (f.dataset.loaded === '1' && slides[i] === s && !ytConnected) {
+                            startYtHandshake(f, idx + 1);
+                        }
+                    });
+                }
             });
 
-            // YouTube selesai diputar (state 0) -> slide berikutnya
+            // Status YouTube: sinkronisasi suara + pindah slide otomatis saat video selesai (state 0)
             window.addEventListener('message', function (e) {
                 if (String(e.origin).indexOf('youtube') < 0) return;
-                var d; try { d = JSON.parse(e.data); } catch (_) { return; }
-                var f = slides[i].querySelector('[data-yt]');
-                if (d && d.event === 'onStateChange' && d.info === 0 && f && e.source === f.contentWindow) next();
+                var f = slides[i] && slides[i].querySelector('[data-yt]');
+                if (!f || e.source !== f.contentWindow) return;
+
+                var d;
+                try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (_) { return; }
+                if (!d) return;
+
+                if (!ytConnected) {
+                    ytConnected = true;
+                    stopYtPoll();
+                }
+
+                if (d.event === 'onReady') {
+                    sendYtSubscribe(f, i + 1);
+                    tryAutoUnmuteYt(f, i + 1);
+                    return;
+                }
+
+                var state = null;
+                if (d.event === 'onStateChange' && typeof d.info === 'number') {
+                    state = d.info;
+                } else if ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && d.info) {
+                    if (typeof d.info.muted === 'boolean') {
+                        isMuted = d.info.muted;
+                        if (!isMuted) tryingAutoUnmute = false;
+                        updateSoundBtn();
+                    }
+                    if (typeof d.info.playerState === 'number') {
+                        state = d.info.playerState;
+                    }
+                }
+
+                if (state === 1 && !userMuted && !autoUnmuteTried) {
+                    tryAutoUnmuteYt(f, i + 1);
+                } else if (state === 2 && tryingAutoUnmute) {
+                    // Browser memblokir unmute otomatis: lanjutkan putar senyap agar video tidak berhenti
+                    tryingAutoUnmute = false;
+                    isMuted = true;
+                    sendYtCommand(f, i + 1, 'mute');
+                    sendYtCommand(f, i + 1, 'playVideo');
+                    updateSoundBtn();
+                } else if (state === 0 && n > 1) {
+                    next();
+                    return;
+                }
+
+                if (d.event === 'onError' && n > 1) {
+                    clearTimeout(timer);
+                    timer = setTimeout(next, 5500);
+                }
             });
 
             var prev = root.querySelector('[data-prev]');

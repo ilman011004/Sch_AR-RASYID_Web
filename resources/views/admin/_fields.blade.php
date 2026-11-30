@@ -77,7 +77,26 @@
 @once
 <script>
     (function () {
-        // Tampilkan nama file dan pratinjau foto setelah dipilih
+        // Bersihkan nama file dari karakter khusus (seperti tanda petik ' atau koma) agar tidak diblokir ModSecurity/WAF hosting (403)
+        function safeFileName(original, fallbackExt) {
+            var dot = original.lastIndexOf('.');
+            var base = dot > 0 ? original.slice(0, dot) : original;
+            var ext = dot > 0 ? original.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+            if (!ext) ext = fallbackExt || 'jpg';
+            base = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'file';
+            return base + '.' + ext;
+        }
+
+        function replaceInputFile(input, file) {
+            if (typeof DataTransfer === 'undefined') return;
+            try {
+                var dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+            } catch (_) {}
+        }
+
+        // Tampilkan nama file, bersihkan nama file, dan pratinjau foto setelah dipilih
         document.addEventListener('change', function (e) {
             var input = e.target;
             if (!input.matches || !input.matches('.upload-input')) return;
@@ -86,13 +105,26 @@
             var name = box.querySelector('[data-name]');
             var preview = box.querySelector('[data-preview]');
 
-            if (name) name.textContent = file ? file.name : 'Belum ada file dipilih';
+            if (!file) {
+                if (name) name.textContent = 'Belum ada file dipilih';
+                return;
+            }
 
-            if (preview) {
-                if (file && file.type.indexOf('image/') === 0) {
-                    preview.src = URL.createObjectURL(file);
-                    preview.hidden = false;
-                }
+            // Jika nama file mengandung karakter berisiko (', ", ;, koma, spasi ganda, dll.), buat salinan File dengan nama bersih
+            var cleaned = safeFileName(file.name, file.type === 'image/png' ? 'png' : (file.type === 'image/webp' ? 'webp' : 'jpg'));
+            if (cleaned !== file.name && typeof File !== 'undefined') {
+                try {
+                    var renamed = new File([file], cleaned, { type: file.type, lastModified: file.lastModified });
+                    replaceInputFile(input, renamed);
+                    file = renamed;
+                } catch (_) {}
+            }
+
+            if (name) name.textContent = file.name;
+
+            if (preview && file.type.indexOf('image/') === 0) {
+                preview.src = URL.createObjectURL(file);
+                preview.hidden = false;
             }
         });
 

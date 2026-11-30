@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', 'Formulir Pendaftaran — '.$school->name)
+@section('robots', 'noindex, nofollow')
 
 @section('content')
 @php
@@ -689,6 +690,25 @@
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('input[pattern="[0-9]{16}"]').forEach(validateNikField);
         document.querySelectorAll('input[pattern="(\\+62|62|0)8[0-9]{8,12}"]').forEach(validatePhoneField);
+    });
+
+    // Bersihkan nama file unggahan dari tanda petik/simbol khusus agar tidak diblokir WAF/ModSecurity (403)
+    document.querySelectorAll('input[type="file"]').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+            var file = inp.files && inp.files[0];
+            if (!file || typeof File === 'undefined' || typeof DataTransfer === 'undefined') return;
+            var dot = file.name.lastIndexOf('.');
+            var base = (dot > 0 ? file.name.slice(0, dot) : file.name)
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'dokumen';
+            var ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+            var cleaned = ext ? base + '.' + ext : base;
+            if (cleaned === file.name) return;
+            try {
+                var dt = new DataTransfer();
+                dt.items.add(new File([file], cleaned, { type: file.type, lastModified: file.lastModified }));
+                inp.files = dt.files;
+            } catch (_) {}
+        });
     });
 
     document.querySelectorAll('[data-region]').forEach(initRegion);

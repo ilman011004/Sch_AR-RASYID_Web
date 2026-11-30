@@ -1,6 +1,7 @@
 @extends('layouts.portal')
 
 @section('title', 'Berita dan Informasi — '.$foundation->name)
+@section('description', 'Berita kegiatan, informasi akademik, dan pengumuman terbaru dari '.$foundation->name.' dan seluruh jenjang sekolah.')
 
 @section('content')
 <section class="page-title">

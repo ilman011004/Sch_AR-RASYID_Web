@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', 'Atur Kata Sandi Baru — PPDB '.$school->name)
+@section('robots', 'noindex, nofollow')
 
 @section('content')
 <section class="auth-section">

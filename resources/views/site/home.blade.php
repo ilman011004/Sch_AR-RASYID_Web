@@ -100,45 +100,96 @@
 </section>
 @endif
 
-{{-- Keunggulan: kolom, tinggi kartu, dan baris judul menyesuaikan isi secara otomatis --}}
+{{-- Keunggulan: tata letak kartu seragam, ikon vektor konsisten, baris kedua selalu rata tengah --}}
 @if ($advantages->isNotEmpty())
 <style>
-    /* Judul dua baris: "Mengapa Memilih" di atas, nama sekolah (tiap jenjang) di bawahnya */
     .adv .sec-head h2 { text-wrap: balance; }
     .adv .sec-head h2 .adv-name { display: block; margin-top: .15em; text-wrap: balance; }
 
-    /* Jumlah kolom menyesuaikan lebar layar dan jumlah kartu */
     .cards.adv-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-        gap: 0 1.2rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
         align-items: stretch;
+        gap: 1.35rem;
     }
     .adv-grid .card {
-        margin-bottom: 1.2rem;
-        height: auto;
-        overflow-wrap: anywhere;
-        hyphens: auto;
+        flex: 0 1 calc((100% - 4.05rem) / 4);
+        min-width: 240px;
+        max-width: 310px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 1.85rem 1.45rem 1.75rem;
+        margin: 0;
+        border-radius: 18px;
+        overflow-wrap: break-word;
     }
-    .adv-grid .card h3 { text-wrap: balance; margin: 0; }
-    .adv-grid .card p  { text-wrap: pretty; margin: 0; }
+    .adv-grid .card .adv-ico {
+        width: 60px;
+        height: 60px;
+        border-radius: 16px;
+        display: grid;
+        place-items: center;
+        margin: 0 0 1.15rem;
+        color: var(--ink);
+        background: color-mix(in srgb, var(--accent-2, #f5b800) 20%, #fff);
+        border: 1px solid color-mix(in srgb, var(--accent-2, #f5b800) 35%, transparent);
+        transition: transform .25s ease, background .25s ease, color .25s ease;
+    }
+    .adv-grid .card .adv-ico .ico {
+        width: 1.65rem;
+        height: 1.65rem;
+    }
+    .adv-grid .card:hover .adv-ico {
+        transform: translateY(-2px);
+        background: var(--ink);
+        color: var(--accent-2, #f5b800);
+        border-color: var(--ink);
+    }
+    .adv-grid .card h3 {
+        width: 100%;
+        min-height: 2.75em;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.08rem;
+        line-height: 1.35;
+        color: var(--ink);
+        text-wrap: balance;
+    }
+    .adv-grid .card .adv-rule {
+        width: 30px;
+        height: 3px;
+        border-radius: 999px;
+        margin: .75rem 0 .85rem;
+        background: color-mix(in srgb, var(--accent-2, #f5b800) 80%, #fff);
+        flex: none;
+    }
+    .adv-grid .card p {
+        margin: 0;
+        font-size: .94rem;
+        line-height: 1.68;
+        color: var(--muted);
+        text-wrap: pretty;
+    }
 
-    /* Ikon, judul, dan deskripsi tiap kartu sejajar dengan kartu lain,
-       dan tinggi semua kartu otomatis sama mengikuti isi terpanjang */
-    @supports (grid-template-rows: subgrid) {
+    @media (max-width: 1040px) {
         .adv-grid .card {
-            display: grid;
-            grid-row: span 3;
-            grid-template-rows: subgrid;
-            row-gap: .7rem;
-            align-content: start;
+            flex: 0 1 calc((100% - 1.35rem) / 2);
+            max-width: 360px;
         }
-        .adv-grid .card .icon { grid-row: 1; justify-self: center; }
-        .adv-grid .card h3    { grid-row: 2; }
-        .adv-grid .card p     { grid-row: 3; }
     }
-    @supports not (grid-template-rows: subgrid) {
-        .adv-grid .card { display: flex; flex-direction: column; align-items: center; gap: .7rem; }
+    @media (max-width: 580px) {
+        .adv-grid .card {
+            flex: 1 1 100%;
+            max-width: 440px;
+        }
+        .adv-grid .card h3 {
+            min-height: 0;
+        }
     }
 </style>
 
@@ -151,9 +202,14 @@
         <div class="cards adv-grid" data-stagger>
             @foreach ($advantages as $a)
                 <article class="card center">
-                    @if ($a->icon)<div class="icon">{{ $a->icon }}</div>@endif
-                    <h3>{{ $a->title }}</h3>
-                    <p>{{ $a->description }}</p>
+                    <div class="adv-ico" aria-hidden="true">
+                        @include('partials.icon', ['name' => $a->resolveIcon()])
+                    </div>
+                    <h3>{{ $a->formattedTitle() }}</h3>
+                    <span class="adv-rule" aria-hidden="true"></span>
+                    @if ($a->formattedDescription() !== '')
+                        <p>{{ $a->formattedDescription() }}</p>
+                    @endif
                 </article>
             @endforeach
         </div>

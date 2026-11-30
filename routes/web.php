@@ -15,6 +15,7 @@ use App\Http\Controllers\PpdbAuthController;
 use App\Http\Controllers\PpdbController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Middleware\CheckPageMaintenance;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
 
@@ -113,7 +114,7 @@ Route::middleware(['auth', EnsureRole::class.':super_admin,admin,operator'])
 $portalRoutes = function () {
     Route::get('/', [PortalController::class, 'home'])->name('portal');
     Route::get('/profil/{page}', [PortalController::class, 'profile'])
-        ->whereIn('page', ['struktur', 'visi-misi', 'sejarah'])->name('portal.profile');
+        ->whereIn('page', ['struktur', 'visi-misi', 'sejarah', 'pegawai'])->name('portal.profile');
     Route::get('/spmb/pendaftaran', [PortalController::class, 'spmb'])->name('portal.spmb');
     Route::get('/spmb/pengumuman', [PortalController::class, 'announcements'])->name('portal.announcements');
     Route::get('/berita', [PortalController::class, 'news'])->name('portal.news');
@@ -122,9 +123,11 @@ $portalRoutes = function () {
 
 // Mode subdomain: situs yayasan hanya di domain utama, supaya tidak bentrok dengan sd.domain/berita.
 if (config('school.routing') === 'subdomain') {
-    Route::domain(config('school.base_domain'))->group($portalRoutes);
+    Route::domain(config('school.base_domain'))
+        ->middleware(CheckPageMaintenance::class)
+        ->group($portalRoutes);
 } else {
-    $portalRoutes();
+    Route::middleware(CheckPageMaintenance::class)->group($portalRoutes);
 }
 
 /*
@@ -160,8 +163,9 @@ $schoolRoutes = function () {
     Route::get('/ppdb', [PpdbController::class, 'index'])->name('ppdb');
     Route::get('/ppdb/cek-status', [PpdbController::class, 'status'])->name('ppdb.status');
     Route::post('/ppdb/cek-status', [PpdbController::class, 'check'])->middleware('throttle:10,1')->name('ppdb.check');
-    Route::get('/ppdb/bukti/{registration:reg_number}', [PpdbController::class, 'printProof'])->name('ppdb.print');
-    Route::get('/ppdb/kartu-ujian/{registration:reg_number}', [PpdbController::class, 'printExamCard'])->name('ppdb.card');
+    Route::get('/ppdb/bukti/{registration:reg_number}', [PpdbController::class, 'printProof'])->middleware('throttle:30,1')->name('ppdb.print');
+    Route::get('/ppdb/kartu-ujian/{registration:reg_number}', [PpdbController::class, 'printExamCard'])->middleware('throttle:30,1')->name('ppdb.card');
+    Route::get('/ppdb/foto/{registration:reg_number}', [PpdbController::class, 'printPhoto'])->middleware('throttle:60,1')->name('ppdb.photo');
 
     // --- PPDB: akun pendaftar (orang tua / wali) ---
     Route::get('/ppdb/masuk', [PpdbAuthController::class, 'showLogin'])->name('ppdb.login');
@@ -193,9 +197,18 @@ $schoolRoutes = function () {
 if (config('school.routing') === 'subdomain') {
     Route::domain('{school}.'.config('school.base_domain'))
         ->where(['school' => '[a-z0-9-]+'])
+        ->middleware(CheckPageMaintenance::class)
         ->group($schoolRoutes);
 } else {
     Route::prefix('{school}')
         ->where(['school' => '[a-z0-9-]+'])
-        ->group($schoolRoutes);
+        ->group(function () use ($schoolRoutes) {
+            Route::middleware(CheckPageMaintenance::class)->group($schoolRoutes);
+
+            // Pintasan mode path: /{school}/admin & /{school}/admin/login -> panel/login admin utama
+            Route::get('/admin', fn () => auth()->check() && ! auth()->user()->isParent()
+                ? redirect()->route('admin.dashboard')
+                : redirect()->route('login'));
+            Route::get('/admin/login', fn () => redirect()->route('login'));
+        });
 }

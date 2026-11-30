@@ -19,6 +19,11 @@
         'X'        => 'https://twitter.com/intent/tweet?text='.rawurlencode($post->title).'&url='.rawurlencode($shareUrl),
     ];
 
+    $canonicalArticleUrl = ($post->school && $post->school->isFoundation())
+        ? route('portal.news.show', $post->slug)
+        : url()->current();
+    $publisherEntity = ($post->school && $post->school->isFoundation()) ? $post->school : $school;
+
     // Data terstruktur agar tampil rapi di Google
     $ld = [
         '@context' => 'https://schema.org',
@@ -26,9 +31,13 @@
         'headline' => \Illuminate\Support\Str::limit($post->title, 110, ''),
         'datePublished' => $post->published_at?->toIso8601String(),
         'dateModified' => ($post->updated_at ?? $post->published_at)?->toIso8601String(),
-        'mainEntityOfPage' => $shareUrl,
-        'author' => ['@type' => 'Organization', 'name' => $school->name],
-        'publisher' => ['@type' => 'Organization', 'name' => $school->name],
+        'mainEntityOfPage' => $canonicalArticleUrl,
+        'author' => ['@type' => 'Organization', 'name' => $publisherEntity->name],
+        'publisher' => array_filter([
+            '@type' => 'Organization',
+            'name' => $publisherEntity->name,
+            'logo' => $publisherEntity->logoUrl() ? ['@type' => 'ImageObject', 'url' => $publisherEntity->logoUrl()] : null,
+        ]),
     ];
     if ($post->image) {
         $ld['image'] = [asset('storage/'.$post->image)];
@@ -36,7 +45,16 @@
 @endphp
 
 @section('title', $post->title.' — '.$school->name)
-@section('description', $post->excerpt ?: \Illuminate\Support\Str::limit(strip_tags($post->body), 150))
+@section('description', $post->excerpt ?: \Illuminate\Support\Str::limit(strip_tags($post->body), 155))
+@section('canonical', $canonicalArticleUrl)
+@section('og_type', 'article')
+@if ($post->image)
+    @section('og_image', asset('storage/'.$post->image))
+@endif
+
+@push('head')
+<script type="application/ld+json">{!! json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+@endpush
 
 @section('content')
 <style>
@@ -125,8 +143,6 @@
         .nw-prose { font-size: 1.03rem; line-height: 1.85; }
     }
 </style>
-
-<script type="application/ld+json">{!! json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 
 <section class="section nw">
     <div class="wrap">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\School;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -10,13 +11,13 @@ class AuthController extends Controller
 {
     public function showLogin()
     {
-        if (Auth::check()) {
-            return Auth::user()->isParent()
-                ? redirect('/')
-                : redirect()->route('admin.dashboard');
+        if (Auth::check() && ! Auth::user()->isParent()) {
+            return redirect()->route('admin.dashboard');
         }
 
-        return view('auth.login');
+        return view('auth.login', [
+            'foundation' => School::where('level', 'yayasan')->first(),
+        ]);
     }
 
     public function login(Request $request)
@@ -32,14 +33,14 @@ class AuthController extends Controller
                 ->withErrors(['email' => 'Email atau kata sandi salah.']);
         }
 
-        // Akun pendaftar (orang tua) bukan akun admin.
+        // Akun pendaftar (orang tua) bukan akun admin — kembalikan pesan seragam agar tidak membocorkan jenis akun.
         if ($request->user()->isParent()) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return back()->withInput($request->only('email'))
-                ->withErrors(['email' => 'Akun ini bukan akun admin.']);
+                ->withErrors(['email' => 'Email atau kata sandi salah.']);
         }
 
         $request->session()->regenerate();

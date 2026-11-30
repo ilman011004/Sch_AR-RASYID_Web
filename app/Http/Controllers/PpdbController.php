@@ -6,6 +6,8 @@ use App\Models\Registration;
 use App\Models\School;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class PpdbController extends Controller
 {
@@ -72,7 +74,11 @@ class PpdbController extends Controller
                     $messages[$fId.'.max'] = 'Ukuran :attribute maksimal 2 MB.';
                 } elseif ($field['type'] === 'checkbox') {
                     $rules[$fId] = $req.'|array';
-                    $rules[$fId.'.*'] = 'string';
+                    $opts = array_values(array_filter(array_map('strval', $field['options'] ?? [])));
+                    $rules[$fId.'.*'] = ! empty($opts) ? ['string', 'max:255', Rule::in($opts)] : ['string', 'max:255'];
+                } elseif (in_array($field['type'], ['select', 'radio'], true)) {
+                    $opts = array_values(array_filter(array_map('strval', $field['options'] ?? [])));
+                    $rules[$fId] = ! empty($opts) ? [$req, 'string', 'max:255', Rule::in($opts)] : [$req, 'string', 'max:255'];
                 } elseif ($field['type'] === 'region') {
                     // Alamat bertingkat: Provinsi, Kabupaten/Kota, Kecamatan, Desa/Kelurahan + nama jalan.
                     $rules[$fId] = $req.'|array';
@@ -248,26 +254,8 @@ class PpdbController extends Controller
      */
     public function printProof(Request $request, School $school, Registration $registration)
     {
-        $user = $request->user();
-
-        // Pastikan pendaftaran sesuai dengan sekolah
-        if ($registration->school_id !== $school->id) {
-            abort(404);
-        }
-
-        // Jika user login: izinkan jika pemilik data, admin, atau super admin
-        if ($user) {
-            if (! $user->isAdmin() && ! $user->isSuperAdmin() && $registration->user_id !== $user->id) {
-                abort(403, 'Anda tidak memiliki hak akses untuk bukti pendaftaran ini.');
-            }
-        } else {
-            // Jika belum login (misal buka link langsung dari session selesai pendaftaran atau cek status)
-            $regSession = session('reg');
-            $sessionMatched = is_array($regSession) && ($regSession['number'] ?? '') === $registration->reg_number;
-            if (! $sessionMatched && $registration->user_id !== null) {
-                return redirect()->route('ppdb.login', $school)
-                    ->with('status', 'Silakan masuk terlebih dahulu untuk mengunduh bukti pendaftaran.');
-            }
+        if ($redirect = $this->authorizeRegistrationPrint($request, $school, $registration, 'Silakan masuk terlebih dahulu untuk mengunduh bukti pendaftaran.')) {
+            return $redirect;
         }
 
         // Susun isian formulir untuk dicetak
@@ -287,7 +275,7 @@ class PpdbController extends Controller
             $legacy = [
                 ['Data calon siswa', 'Nama Lengkap Siswa', $registration->student_name],
                 ['Data calon siswa', 'NIK', $registration->nik],
-                ['Data calon siswa', 'Jenis Kelamin', $registration->gender === 'L' ? 'Laki-laki' : 'Perempuan'],
+                ['Data calon siswa', 'Jenis Kelamin', $registration->gender === 'L' ? 'Laki-laki' : ($registration->gender === 'P' ? 'Perempuan' : '-')],
                 ['Data calon siswa', 'Tempat, Tanggal Lahir', $registration->birth_place.', '.optional($registration->birth_date)->format('d/m/Y')],
                 ['Data calon siswa', 'Agama', $registration->religion],
                 ['Data calon siswa', 'Alamat', $registration->address],
@@ -302,11 +290,13 @@ class PpdbController extends Controller
             }
         }
 
-        return view('site.ppdb-print', [
-            'school' => $school,
-            'r' => $registration,
-            'items' => $items,
-        ]);
+        return response()
+            ->view('site.ppdb-print', [
+                'school' => $school,
+                'r' => $registration,
+                'items' => $items,
+            ])
+            ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate');
     }
 
     /**
@@ -314,29 +304,83 @@ class PpdbController extends Controller
      */
     public function printExamCard(Request $request, School $school, Registration $registration)
     {
-        $user = $request->user();
+        if ($redirect = $this->authorizeRegistrationPrint($request, $school, $registration, 'Silakan masuk terlebih dahulu untuk mengunduh kartu peserta tes seleksi.')) {
+            return $redirect;
+        }
 
+        $user = $request->user();
+        $isSchoolManager = $user && ($user->isSuperAdmin() || ($user->role === 'admin' && (int) $user->school_id === (int) $school->id));
+
+        if (! $isSchoolManager && ((int) ($registration->stage ?: 1) < 2 || $registration->status === 'ditolak')) {
+            abort(403, 'Kartu peserta tes seleksi baru tersedia setelah pendaftar lolos Tahap 1.');
+        }
+
+        return response()
+            ->view('site.ppdb-exam-card', [
+                'school' => $school,
+                'r' => $registration,
+            ])
+            ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    }
+
+    /**
+     * Menyajikan pas foto calon siswa dari disk privat (local) untuk kartu peserta tes seleksi.
+     */
+    public function printPhoto(Request $request, School $school, Registration $registration)
+    {
+        if ($redirect = $this->authorizeRegistrationPrint($request, $school, $registration, 'Silakan masuk terlebih dahulu untuk mengakses foto peserta.')) {
+            return $redirect;
+        }
+
+        $path = $registration->photoPath();
+        abort_unless($path, 404);
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                return Storage::disk($disk)->response($path, null, [
+                    'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
+        }
+
+        abort(404);
+    }
+
+    /**
+     * Memastikan akses dokumen PPDB hanya untuk super admin, admin sekolah terkait,
+     * orang tua pemilik pendaftaran, atau tamu yang sudah terverifikasi lewat sesi/Cek Status.
+     */
+    private function authorizeRegistrationPrint(Request $request, School $school, Registration $registration, string $loginMessage)
+    {
         if ($registration->school_id !== $school->id) {
             abort(404);
         }
 
+        $user = $request->user();
+
         if ($user) {
-            if (! $user->isAdmin() && ! $user->isSuperAdmin() && $registration->user_id !== $user->id) {
-                abort(403, 'Anda tidak memiliki hak akses untuk kartu ujian ini.');
+            $allowed = $user->isSuperAdmin()
+                || ($user->role === 'admin' && (int) $user->school_id === (int) $school->id)
+                || ($registration->user_id !== null && (int) $registration->user_id === (int) $user->id);
+
+            if (! $allowed) {
+                abort(403, 'Anda tidak memiliki hak akses untuk dokumen pendaftaran ini.');
             }
-        } else {
-            $regSession = session('reg');
-            $sessionMatched = is_array($regSession) && ($regSession['number'] ?? '') === $registration->reg_number;
-            if (! $sessionMatched && $registration->user_id !== null) {
-                return redirect()->route('ppdb.login', $school)
-                    ->with('status', 'Silakan masuk terlebih dahulu untuk mengunduh kartu peserta tes seleksi.');
-            }
+
+            return null;
         }
 
-        return view('site.ppdb-exam-card', [
-            'school' => $school,
-            'r' => $registration,
-        ]);
+        $regSession = session('reg');
+        $justRegistered = is_array($regSession) && ($regSession['number'] ?? '') === $registration->reg_number;
+        $verifiedRegs = (array) session('ppdb_verified_regs.'.$school->id, []);
+        $verifiedInCheck = in_array($registration->reg_number, $verifiedRegs, true);
+
+        if (! $justRegistered && ! $verifiedInCheck) {
+            return redirect()->route('ppdb.login', $school)->with('status', $loginMessage);
+        }
+
+        return null;
     }
 
     public function status(Request $request, School $school)
@@ -356,10 +400,18 @@ class PpdbController extends Controller
         ]);
 
         // Nomor pendaftaran + tanggal lahir harus cocok, supaya data orang lain tidak bisa ditebak.
-        $result = Registration::where('school_id', $school->id)
+        $result = Registration::with('school')
+            ->where('school_id', $school->id)
             ->where('reg_number', strtoupper(trim($data['reg_number'])))
             ->whereDate('birth_date', $data['birth_date'])
             ->first();
+
+        if ($result) {
+            $key = 'ppdb_verified_regs.'.$school->id;
+            $verified = (array) session($key, []);
+            $verified[] = $result->reg_number;
+            session([$key => array_values(array_unique($verified))]);
+        }
 
         return view('site.ppdb-status', [
             'school' => $school,
@@ -378,7 +430,8 @@ class PpdbController extends Controller
             return collect();
         }
 
-        return Registration::where('school_id', $school->id)
+        return Registration::with('school')
+            ->where('school_id', $school->id)
             ->where('user_id', $user->id)
             ->latest()
             ->get();

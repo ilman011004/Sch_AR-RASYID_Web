@@ -12,8 +12,8 @@
      */
     $pendiri = [
         'label' => 'Pendiri',
-        'name'  => 'Dr.H.Mad Moerad Baso, M.Sc., Ph.D',
-        'role'  => 'Pendiri Yayasan AR-Rasyid',
+        'name'  => 'Dr. H. Mad Moerad Baso, M.Sc., Ph.D.',
+        'role'  => 'Pendiri Yayasan Ar-Rasyid',
         'photo' => asset('images/founder/Pendiri.png'),
         'pos'   => 'center 0%',
         'text'  => 'Membangun Tanah Bumbu bukan hanya soal mengolah kekayaan alamnya, tetapi menyiapkan manusianya. Melalui Ar-Rasyid, kita memadukan kecerdasan intelektual dan kekuatan akhlak agar putra-putri daerah mampu berdiri tegak di tanahnya sendiri.',
@@ -49,7 +49,7 @@
 
     .pk-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: #0d2236; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
 
-    .pk-photo { position: relative; flex: none; height: 470px; overflow: hidden; background: #0d2236; }
+    .pk-photo { position: relative; flex: none; aspect-ratio: 4 / 5; max-height: 500px; overflow: hidden; background: #0d2236; }
     .pk-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
     .pk-card:hover .pk-photo img { transform: scale(1.03); }
     .pk-photo::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #0d2236 0%, rgba(13, 34, 54, 0) 16%); }

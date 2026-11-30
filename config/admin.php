@@ -105,7 +105,7 @@ return [
             'order' => ['sort', 'asc'],
             'fields' => [
                 ['name' => 'photo', 'label' => 'Foto', 'type' => 'image',
-                    'help' => 'Disarankan foto persegi (rasio 1:1).'],
+                    'help' => 'Foto potret atau persegi tampil utuh tanpa terpotong.'],
                 ['name' => 'name', 'label' => 'Nama (beserta gelar)', 'type' => 'text', 'rules' => 'required|string|max:150'],
                 ['name' => 'position', 'label' => 'Jabatan', 'type' => 'text', 'rules' => 'required|string|max:150',
                     'help' => 'Contoh: Guru Kelas 1, Tata Usaha, Wakil Kepala Sekolah.'],
@@ -161,9 +161,13 @@ return [
             'dir' => 'advantages',
             'roles' => ['super_admin', 'admin'],
             'columns' => ['icon' => 'Ikon', 'title' => 'Judul', 'sort' => 'Urutan'],
+            'columns' => ['title' => 'Judul', 'sort' => 'Urutan'],
             'order' => ['sort', 'asc'],
             'fields' => [
                 ['name' => 'icon', 'label' => 'Ikon (emoji)', 'type' => 'text', 'rules' => 'nullable|string|max:10', 'help' => 'Contoh: 📚 🏆 🌱'],
+                ['name' => 'icon', 'label' => 'Ikon', 'type' => 'select', 'rules' => 'nullable|string|max:30',
+                    'options' => Advantage::ICON_OPTIONS,
+                    'help' => 'Pilih ikon vektor seragam, atau biarkan "Otomatis sesuai judul".'],
                 ['name' => 'title', 'label' => 'Judul', 'type' => 'text', 'rules' => 'required|string|max:150'],
                 ['name' => 'description', 'label' => 'Deskripsi', 'type' => 'textarea', 'rules' => 'nullable|string|max:1000'],
                 ['name' => 'sort', 'label' => 'Urutan', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:9999', 'default' => 0],

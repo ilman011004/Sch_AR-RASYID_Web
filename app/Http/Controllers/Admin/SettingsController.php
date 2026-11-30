@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\AdminContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class SettingsController extends Controller
 {
@@ -43,7 +44,15 @@ class SettingsController extends Controller
                 : ($f['rules'] ?? 'nullable');
         }
 
-        $valid = $request->validate($rules, [], $fields->pluck('label', 'name')->all());
+        $maintenanceKeys = array_keys($school->maintenanceOptions());
+        $rules['maintenance_pages'] = ['nullable', 'array'];
+        $rules['maintenance_pages.*'] = ['string', Rule::in($maintenanceKeys)];
+        $rules['maintenance_message'] = ['nullable', 'string', 'max:500'];
+
+        $valid = $request->validate($rules, [], $fields->pluck('label', 'name')->all() + [
+            'maintenance_pages' => 'Halaman pemeliharaan',
+            'maintenance_message' => 'Pesan pemeliharaan',
+        ]);
 
         $data = [];
         foreach ($fields as $f) {
@@ -63,6 +72,12 @@ class SettingsController extends Controller
                 $data[$name] = $valid[$name] ?? null;
             }
         }
+
+        $selectedMaintenance = array_values(array_unique($valid['maintenance_pages'] ?? []));
+        $data['maintenance_pages'] = ! empty($selectedMaintenance) ? $selectedMaintenance : null;
+        $data['maintenance_message'] = filled($valid['maintenance_message'] ?? null)
+            ? trim((string) $valid['maintenance_message'])
+            : null;
 
         $school->update($data);
 

@@ -20,6 +20,26 @@ class School extends Model
 
     private static ?self $foundation = null;
 
+    /** Daftar halaman yang bisa dimasukkan ke mode pemeliharaan per jenjang sekolah. */
+    public const MAINTENANCE_PAGES = [
+        'home' => 'Beranda',
+        'profile' => 'Profil (Sejarah, Visi Misi, Struktur, Pegawai)',
+        'programs' => 'Program Akademik',
+        'news' => 'Berita & Pengumuman',
+        'gallery' => 'Galeri Kegiatan',
+        'contact' => 'Kontak',
+        'ppdb' => 'Pendaftaran Siswa Baru (PPDB)',
+    ];
+
+    /** Daftar halaman yang bisa dimasukkan ke mode pemeliharaan untuk situs induk yayasan. */
+    public const FOUNDATION_MAINTENANCE_PAGES = [
+        'home' => 'Beranda Yayasan',
+        'profile' => 'Profil Yayasan',
+        'spmb' => 'Info SPMB / Pendaftaran',
+        'announcements' => 'Pengumuman',
+        'news' => 'Berita & Informasi',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -28,6 +48,7 @@ class School extends Model
             'ppdb_start' => 'date',
             'ppdb_end' => 'date',
             'form_schema' => 'array',
+            'maintenance_pages' => 'array',
         ];
     }
 
@@ -90,8 +111,18 @@ class School extends Model
     /** Baris khusus yayasan (level = yayasan). */
     public static function foundation(): self
     {
-        return self::$foundation ??= static::where('level', 'yayasan')->first()
-            ?? abort(503, 'Data yayasan belum ada. Jalankan: php artisan db:seed --class=FoundationSeeder');
+        if (self::$foundation) {
+            return self::$foundation;
+        }
+
+        $found = static::where('level', 'yayasan')->first();
+
+        if (! $found) {
+            logger()->error('Data yayasan (level=yayasan) belum tersedia di tabel schools.');
+            abort(503, 'Layanan sedang dalam pemeliharaan. Silakan coba beberapa saat lagi.');
+        }
+
+        return self::$foundation = $found;
     }
 
     /** Hanya jenjang pendidikan (tanpa baris yayasan). */
@@ -390,5 +421,25 @@ class School extends Model
         }
 
         return true;
+    }
+
+    /** Daftar pilihan halaman pemeliharaan sesuai jenis (yayasan atau jenjang sekolah). */
+    public function maintenanceOptions(): array
+    {
+        return $this->isFoundation()
+            ? self::FOUNDATION_MAINTENANCE_PAGES
+            : self::MAINTENANCE_PAGES;
+    }
+
+    public function isPageInMaintenance(string $pageKey): bool
+    {
+        $pages = $this->maintenance_pages;
+
+        return is_array($pages) && in_array($pageKey, $pages, true);
+    }
+
+    public function maintenancePageLabel(string $pageKey): string
+    {
+        return $this->maintenanceOptions()[$pageKey] ?? ucfirst($pageKey);
     }
 }

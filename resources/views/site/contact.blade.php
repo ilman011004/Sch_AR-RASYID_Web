@@ -1,6 +1,7 @@
 @extends('layouts.site')
 
 @section('title', 'Kontak — '.$school->name)
+@section('description', 'Hubungi '.$school->name.'. Alamat lengkap, nomor telepon, WhatsApp, jam operasional, dan formulir pesan resmi.')
 
 @section('content')
 <section class="page-title">

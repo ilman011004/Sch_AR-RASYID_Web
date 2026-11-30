@@ -1,6 +1,7 @@
 @extends('layouts.portal')
 
 @section('title', 'Info Pendaftaran — '.$foundation->name)
+@section('description', 'Informasi resmi Penerimaan Siswa Baru (SPMB/PPDB) '.$foundation->name.' untuk jenjang PAUD, SD, SMP, dan SMA.')
 
 @section('content')
 <section class="page-title">
