@@ -43,15 +43,44 @@
 
 <div class="ms-head">
     <h1>Pesan Masuk</h1>
-    <p>{{ $messages->total() }} pesan</p>
+    <p>{{ $messages->total() }} pesan @if ($messages->total() !== $totalAll)<span>(dari total {{ $totalAll }})</span>@endif</p>
 </div>
+
+@if ($totalAll > 0 || $hasActiveFilters)
+    <form method="get" action="{{ route('admin.messages.index') }}" class="filter-bar" data-table-filter style="margin-bottom: 1.2rem;">
+        <input type="text" name="q" value="{{ $filters['q'] }}" placeholder="Cari nama / email / HP / isi pesan..." style="min-width: 240px; flex: 1 1 220px;">
+        <select name="status" data-auto-submit aria-label="Filter status pesan">
+            <option value="">Semua status</option>
+            @foreach ($statusFilters as $key => $label)
+                <option value="{{ $key }}" @selected($filters['status'] === $key)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <input type="date" name="date" value="{{ $filters['date'] }}" data-auto-submit aria-label="Filter tanggal pesan">
+        <select name="order" data-auto-submit aria-label="Urutkan pesan">
+            @foreach ($sortOptions as $key => $label)
+                <option value="{{ $key }}" @selected($filters['order'] === $key)>Urut: {{ $label }}</option>
+            @endforeach
+        </select>
+        <button type="submit" class="btn-filter-apply">Terapkan</button>
+        @if ($hasActiveFilters)
+            <a href="{{ route('admin.messages.index') }}" class="btn-filter-reset">✕ Reset</a>
+        @endif
+    </form>
+@endif
 
 @if (session('status'))
     <div class="ms-alert">{{ session('status') }}</div>
 @endif
 
 @if ($messages->isEmpty())
-    <div class="ms-empty">Belum ada pesan masuk.</div>
+    <div class="ms-empty">
+        @if ($totalAll > 0 && $hasActiveFilters)
+            Tidak ada pesan yang cocok dengan filter saat ini.
+            <div style="margin-top:.8rem"><a class="btn btn-sm" href="{{ route('admin.messages.index') }}">Reset Filter</a></div>
+        @else
+            Belum ada pesan masuk.
+        @endif
+    </div>
 @else
     <div class="ms-list">
         @foreach ($messages as $m)

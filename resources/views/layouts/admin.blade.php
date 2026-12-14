@@ -103,5 +103,38 @@
     @yield('content')
 </main>
 
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('form[data-table-filter]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var data = new FormData(form);
+            var params = new URLSearchParams();
+
+            data.forEach(function (val, key) {
+                if (typeof val === 'string' && val.trim() !== '') {
+                    params.append(key, val.trim());
+                }
+            });
+
+            var qs = params.toString();
+            var base = form.getAttribute('action') || window.location.pathname;
+            window.location.assign(qs ? base + '?' + qs : base);
+        });
+    });
+
+    document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
+        el.addEventListener('change', function () {
+            if (el.form) {
+                if (typeof el.form.requestSubmit === 'function') {
+                    el.form.requestSubmit();
+                } else {
+                    el.form.submit();
+                }
+            }
+        });
+    });
+});
+</script>
 </body>
 </html>

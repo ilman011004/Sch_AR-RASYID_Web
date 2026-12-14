@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminContext;
+use App\Support\TableQuery;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -22,13 +23,163 @@ class ResourceController extends Controller
         $d = $this->definition($request, $resource);
         $userId = $request->user()->id;
 
-        $items = $d['model']::where('school_id', AdminContext::schoolId())
-            ->when($this->ownOnly($request, $d), fn ($q) => $q->where('user_id', $userId))
-            ->orderBy($d['order'][0], $d['order'][1])
-            ->orderBy('id', 'desc')
-            ->paginate(20);
+        $fieldMap = collect($d['fields'])->keyBy('name');
+        $columnMeta = [];
+        foreach ($d['columns'] as $col => $label) {
+            $field = $fieldMap->get($col);
+            $fieldType = $field['type'] ?? null;
 
-        return view('admin.resource.index', compact('d', 'resource', 'items'));
+            if ($fieldType === 'select') {
+                $columnMeta[$col] = [
+                    'label' => $label,
+                    'kind' => 'select',
+                    'sortType' => 'text',
+                    'options' => $field['options'] ?? [],
+                ];
+            } elseif ($fieldType === 'number' || $col === 'sort') {
+                $columnMeta[$col] = [
+                    'label' => $label,
+                    'kind' => 'number',
+                    'sortType' => 'number',
+                ];
+            } elseif (in_array($fieldType, ['date', 'datetime'], true) || in_array($col, ['created_at', 'updated_at', 'published_at'], true)) {
+                $columnMeta[$col] = [
+                    'label' => $label,
+                    'kind' => 'date',
+                    'sortType' => 'date',
+                ];
+            } else {
+                $columnMeta[$col] = [
+                    'label' => $label,
+                    'kind' => 'text',
+                    'sortType' => 'text',
+                ];
+            }
+        }
+
+        $query = $d['model']::where('school_id', AdminContext::schoolId())
+            ->when($this->ownOnly($request, $d), fn ($q) => $q->where('user_id', $userId));
+
+        $totalAll = (clone $query)->count();
+
+        $activeFilters = [];
+
+        // Pencarian cepat lintas kolom teks
+        $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            $searchable = [];
+            foreach ($columnMeta as $col => $meta) {
+                if (in_array($meta['kind'], ['text', 'select'], true)) {
+                    $searchable[] = $col;
+                }
+            }
+            foreach ($fieldMap as $name => $field) {
+                if (($field['type'] ?? null) === 'text' && ! in_array($name, $searchable, true)) {
+                    $searchable[] = $name;
+                }
+            }
+
+            TableQuery::whereAnyLike($query, $searchable, $q);
+            $activeFilters[] = 'Cari: "'.$q.'"';
+        }
+
+        // Filter per kolom langsung di tabel
+        $colFilters = is_array($request->query('f')) ? $request->query('f') : [];
+        $rangeMin = is_array($request->query('f_min')) ? $request->query('f_min') : [];
+        $rangeMax = is_array($request->query('f_max')) ? $request->query('f_max') : [];
+
+        $appliedFilters = [];
+        $appliedMin = [];
+        $appliedMax = [];
+
+        foreach ($columnMeta as $col => $meta) {
+            if ($meta['kind'] === 'select') {
+                $val = is_string($colFilters[$col] ?? null) ? trim($colFilters[$col]) : '';
+                if ($val !== '' && array_key_exists($val, $meta['options'])) {
+                    $query->where($col, $val);
+                    $appliedFilters[$col] = $val;
+                    $activeFilters[] = $meta['label'].': '.$meta['options'][$val];
+                }
+            } elseif ($meta['kind'] === 'number') {
+                $min = $rangeMin[$col] ?? null;
+                $max = $rangeMax[$col] ?? null;
+                $hasMin = TableQuery::isNumericInput($min);
+                $hasMax = TableQuery::isNumericInput($max);
+
+                if ($hasMin) {
+                    $minInt = (int) $min;
+                    $query->where($col, '>=', $minInt);
+                    $appliedMin[$col] = (string) $minInt;
+                }
+                if ($hasMax) {
+                    $maxInt = (int) $max;
+                    $query->where($col, '<=', $maxInt);
+                    $appliedMax[$col] = (string) $maxInt;
+                }
+
+                if ($hasMin && $hasMax) {
+                    $activeFilters[] = $meta['label'].': '.$appliedMin[$col].' – '.$appliedMax[$col];
+                } elseif ($hasMin) {
+                    $activeFilters[] = $meta['label'].': ≥ '.$appliedMin[$col];
+                } elseif ($hasMax) {
+                    $activeFilters[] = $meta['label'].': ≤ '.$appliedMax[$col];
+                }
+            } elseif ($meta['kind'] === 'date') {
+                $val = $colFilters[$col] ?? null;
+                if (TableQuery::isDateInput($val)) {
+                    $cleanDate = trim($val);
+                    $query->whereDate($col, $cleanDate);
+                    $appliedFilters[$col] = $cleanDate;
+                    $activeFilters[] = $meta['label'].': '.date('d/m/Y', strtotime($cleanDate));
+                }
+            } else {
+                $val = is_string($colFilters[$col] ?? null) ? trim($colFilters[$col]) : '';
+                if ($val !== '') {
+                    TableQuery::whereLike($query, $col, $val);
+                    $appliedFilters[$col] = $val;
+                    $activeFilters[] = $meta['label'].': "'.$val.'"';
+                }
+            }
+        }
+
+        // Pengurutan kolom (A–Z, Z–A, 0→9, 9→0, Terbaru, Terlama)
+        [$sortCol, $sortDir, $isCustomSort] = TableQuery::resolveSort(
+            $request,
+            array_keys($d['columns']),
+            $d['order'][0],
+            $d['order'][1]
+        );
+
+        $sortMeta = $columnMeta[$sortCol] ?? null;
+        if ($sortMeta && in_array($sortMeta['kind'], ['text', 'select'], true)) {
+            $query->orderByRaw("LOWER({$sortCol}) {$sortDir}");
+        } elseif ($sortCol === 'published_at') {
+            $query->orderByRaw("CASE WHEN {$sortCol} IS NULL THEN 1 ELSE 0 END ASC")
+                ->orderBy($sortCol, $sortDir);
+        } else {
+            $query->orderBy($sortCol, $sortDir);
+        }
+
+        $items = $query->orderBy('id', 'desc')->paginate(20)->withQueryString();
+
+        $hasActiveFilters = $q !== '' || $activeFilters !== [] || $isCustomSort;
+
+        return view('admin.resource.index', [
+            'd' => $d,
+            'resource' => $resource,
+            'items' => $items,
+            'totalAll' => $totalAll,
+            'columnMeta' => $columnMeta,
+            'q' => $q,
+            'appliedFilters' => $appliedFilters,
+            'appliedMin' => $appliedMin,
+            'appliedMax' => $appliedMax,
+            'activeSort' => $sortCol,
+            'activeDir' => $sortDir,
+            'isCustomSort' => $isCustomSort,
+            'activeFilters' => $activeFilters,
+            'hasActiveFilters' => $hasActiveFilters,
+        ]);
     }
 
     public function create(Request $request, string $resource)

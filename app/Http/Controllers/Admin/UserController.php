@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\User;
+use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -16,17 +17,116 @@ use Illuminate\Validation\Rules\Password;
  */
 class UserController extends Controller
 {
+    private const SORT_LABELS = [
+        'name' => ['label' => 'Nama', 'type' => 'text'],
+        'email' => ['label' => 'Email', 'type' => 'text'],
+        'role' => ['label' => 'Peran', 'type' => 'text'],
+        'school' => ['label' => 'Sekolah', 'type' => 'text'],
+        'is_active' => ['label' => 'Status', 'type' => 'bool'],
+    ];
+
     public function index(Request $request)
     {
         $me = $request->user();
+        $isSuper = $me->isSuperAdmin();
+        $roles = config('school.roles');
+        $schools = $isSuper ? School::orderBy('sort')->orderBy('id')->get() : collect();
 
-        $users = User::with('school')
+        $query = User::with('school')
             ->where('role', '!=', 'parent')
-            ->when(! $me->isSuperAdmin(), fn ($q) => $q->where('school_id', $me->school_id)->where('role', 'operator'))
-            ->orderBy('role')->orderBy('name')
-            ->get();
+            ->when(! $isSuper, fn ($q) => $q->where('school_id', $me->school_id)->where('role', 'operator'));
 
-        return view('admin.users.index', ['users' => $users]);
+        $totalAll = (clone $query)->count();
+
+        $q = trim((string) $request->query('q', ''));
+        $name = trim((string) $request->query('name', ''));
+        $email = trim((string) $request->query('email', ''));
+        $role = trim((string) $request->query('role', ''));
+        $school = trim((string) $request->query('school', ''));
+        $isActive = trim((string) $request->query('is_active', ''));
+
+        $activeFilters = [];
+
+        if ($q !== '') {
+            TableQuery::whereAnyLike($query, ['users.name', 'users.email'], $q);
+            $activeFilters[] = 'Cari: "'.$q.'"';
+        }
+        if ($name !== '') {
+            TableQuery::whereLike($query, 'users.name', $name);
+            $activeFilters[] = 'Nama: "'.$name.'"';
+        }
+        if ($email !== '') {
+            TableQuery::whereLike($query, 'users.email', $email);
+            $activeFilters[] = 'Email: "'.$email.'"';
+        }
+        if ($isSuper && $role !== '' && array_key_exists($role, $roles)) {
+            $query->where('users.role', $role);
+            $activeFilters[] = 'Peran: '.$roles[$role];
+        } else {
+            $role = '';
+        }
+        if ($isSuper && $school !== '') {
+            if ($school === 'none') {
+                $query->whereNull('users.school_id');
+                $activeFilters[] = 'Sekolah: Semua Sekolah';
+            } elseif (ctype_digit($school) && $schools->contains('id', (int) $school)) {
+                $query->where('users.school_id', (int) $school);
+                $activeFilters[] = 'Sekolah: '.$schools->firstWhere('id', (int) $school)->name;
+            } else {
+                $school = '';
+            }
+        } else {
+            $school = '';
+        }
+        if ($isActive === '1') {
+            $query->where('users.is_active', true);
+            $activeFilters[] = 'Status: Aktif';
+        } elseif ($isActive === '0') {
+            $query->where('users.is_active', false);
+            $activeFilters[] = 'Status: Nonaktif';
+        } else {
+            $isActive = '';
+        }
+
+        [$sortCol, $sortDir, $isCustomSort] = TableQuery::resolveSort(
+            $request,
+            array_keys(self::SORT_LABELS),
+            'role',
+            'asc'
+        );
+
+        match ($sortCol) {
+            'name' => $query->orderByRaw("LOWER(users.name) {$sortDir}"),
+            'email' => $query->orderByRaw("LOWER(users.email) {$sortDir}"),
+            'school' => $query->orderByRaw('CASE WHEN users.school_id IS NULL THEN 1 ELSE 0 END ASC')
+                ->orderBy(
+                    School::selectRaw('LOWER(name)')
+                        ->whereColumn('schools.id', 'users.school_id')
+                        ->limit(1),
+                    $sortDir
+                ),
+            'is_active' => $query->orderBy('users.is_active', $sortDir),
+            default => $query->orderByRaw("LOWER(users.role) {$sortDir}"),
+        };
+
+        $users = $query->orderByRaw('LOWER(users.name) asc')->get();
+
+        $hasActiveFilters = $activeFilters !== [] || $isCustomSort;
+
+        return view('admin.users.index', [
+            'users' => $users,
+            'totalAll' => $totalAll,
+            'isSuper' => $isSuper,
+            'roles' => $roles,
+            'schools' => $schools,
+            'filters' => compact('q', 'name', 'email', 'role', 'school', 'isActive'),
+            'activeSort' => $sortCol,
+            'activeDir' => $sortDir,
+            'isCustomSort' => $isCustomSort,
+            'sortLabels' => self::SORT_LABELS,
+            'activeFilters' => $activeFilters,
+            'hasActiveFilters' => $hasActiveFilters,
+        ]);
     }
 
     public function create()

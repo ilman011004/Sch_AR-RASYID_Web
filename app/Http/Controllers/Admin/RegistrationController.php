@@ -6,25 +6,66 @@ use App\Http\Controllers\Controller;
 use App\Models\Registration;
 use App\Models\School;
 use App\Support\AdminContext;
+use App\Support\TableQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class RegistrationController extends Controller
 {
+    public const DOC_FILTERS = [
+        'lengkap' => 'Lengkap',
+        'perlu_dicek' => 'Perlu dicek',
+        'kurang' => 'Kurang',
+    ];
+
+    private const SORT_LABELS = [
+        'school' => ['label' => 'Sekolah', 'type' => 'text'],
+        'reg_number' => ['label' => 'No. Pendaftaran', 'type' => 'code'],
+        'student_name' => ['label' => 'Calon siswa', 'type' => 'text'],
+        'parent_name' => ['label' => 'Orang tua / wali', 'type' => 'text'],
+        'stage' => ['label' => 'Tahap', 'type' => 'stage'],
+        'docs' => ['label' => 'Berkas', 'type' => 'docs'],
+        'status' => ['label' => 'Status', 'type' => 'text'],
+        'created_at' => ['label' => 'Daftar', 'type' => 'date'],
+    ];
+
     public function index(Request $request)
     {
-        $items = $this->query($request)->latest()->paginate(25)->withQueryString();
+        $schoolId = AdminContext::schoolId();
+        $allowedSort = ['reg_number', 'student_name', 'parent_name', 'stage', 'docs', 'status', 'created_at'];
+        [$sortCol, $sortDir, $isCustomSort] = TableQuery::resolveSort($request, $allowedSort, 'created_at', 'desc');
+
+        $totalAll = Registration::where('school_id', $schoolId)->count();
+
+        $builder = $this->query($request);
+        $this->applySort($builder, $sortCol, $sortDir, false);
+        $items = $builder->paginate(25)->withQueryString();
+
+        $filters = $this->extractFilters($request, false);
+        $activeFilters = $this->activeFilterLabels($filters);
+        $hasActiveFilters = $activeFilters !== [] || $isCustomSort;
 
         return view('admin.ppdb.index', [
             'items' => $items,
+            'totalAll' => $totalAll,
+            'years' => Registration::where('school_id', $schoolId)->select('year')->distinct()->orderByDesc('year')->pluck('year'),
             'statuses' => Registration::STATUSES,
             'stages' => Registration::STAGES,
-            'filter' => $request->query('status'),
-            'stageFilter' => $request->query('stage'),
-            'q' => $request->query('q'),
+            'docFilters' => self::DOC_FILTERS,
+            'filters' => $filters,
+            'filter' => $filters['status'],
+            'stageFilter' => $filters['stage'],
+            'q' => $filters['q'],
+            'activeSort' => $sortCol,
+            'activeDir' => $sortDir,
+            'isCustomSort' => $isCustomSort,
+            'sortLabels' => self::SORT_LABELS,
+            'activeFilters' => $activeFilters,
+            'hasActiveFilters' => $hasActiveFilters,
         ]);
     }
 
@@ -32,14 +73,21 @@ class RegistrationController extends Controller
     public function all(Request $request)
     {
         $schools = School::jenjang()->orderBy('sort')->orderBy('id')->get();
-        $items = $this->allQuery($request, $schools->pluck('id')->all())
-            ->with('school')->latest()->paginate(25)->withQueryString();
+        $schoolIds = $schools->pluck('id')->all();
+        $allowedSort = ['school', 'reg_number', 'student_name', 'parent_name', 'stage', 'docs', 'status', 'created_at'];
+        [$sortCol, $sortDir, $isCustomSort] = TableQuery::resolveSort($request, $allowedSort, 'created_at', 'desc');
+
+        $totalAll = Registration::whereIn('school_id', $schoolIds)->count();
+
+        $builder = $this->allQuery($request, $schoolIds)->with('school');
+        $this->applySort($builder, $sortCol, $sortDir, true);
+        $items = $builder->paginate(25)->withQueryString();
 
         $year = (int) $request->query('year');
 
         // Ringkasan per sekolah (mengikuti filter tahun).
         $counts = Registration::query()
-            ->whereIn('school_id', $schools->pluck('id'))
+            ->whereIn('school_id', $schoolIds)
             ->when($year > 0, fn ($b) => $b->where('year', $year))
             ->selectRaw('school_id, stage, status, count(*) as n')
             ->groupBy('school_id', 'stage', 'status')
@@ -61,20 +109,26 @@ class RegistrationController extends Controller
             ];
         }
 
+        $filters = $this->extractFilters($request, true);
+        $activeFilters = $this->activeFilterLabels($filters, $schools);
+        $hasActiveFilters = $activeFilters !== [] || $isCustomSort;
+
         return view('admin.ppdb.all', [
             'items' => $items,
+            'totalAll' => $totalAll,
             'schools' => $schools,
             'summary' => $summary,
             'years' => Registration::query()->select('year')->distinct()->orderByDesc('year')->pluck('year'),
             'statuses' => Registration::STATUSES,
             'stages' => Registration::STAGES,
-            'filters' => [
-                'school' => (int) $request->query('school'),
-                'year' => $year,
-                'stage' => $request->query('stage'),
-                'status' => $request->query('status'),
-                'q' => $request->query('q'),
-            ],
+            'docFilters' => self::DOC_FILTERS,
+            'filters' => $filters,
+            'activeSort' => $sortCol,
+            'activeDir' => $sortDir,
+            'isCustomSort' => $isCustomSort,
+            'sortLabels' => self::SORT_LABELS,
+            'activeFilters' => $activeFilters,
+            'hasActiveFilters' => $hasActiveFilters,
         ]);
     }
 
@@ -161,7 +215,17 @@ class RegistrationController extends Controller
     /** CSV satu sekolah (UTF-8) yang bisa dibuka langsung di Excel. */
     public function export(Request $request)
     {
-        $rows = $this->query($request)->orderBy('year')->orderBy('seq')->get();
+        $builder = $this->query($request);
+        $allowedSort = ['reg_number', 'student_name', 'parent_name', 'stage', 'docs', 'status', 'created_at'];
+        [$sortCol, $sortDir, $isCustomSort] = TableQuery::resolveSort($request, $allowedSort, 'created_at', 'desc');
+
+        if ($isCustomSort) {
+            $this->applySort($builder, $sortCol, $sortDir, false);
+        } else {
+            $builder->orderBy('year')->orderBy('seq');
+        }
+
+        $rows = $builder->get();
         $school = AdminContext::school();
 
         return $this->csv($rows, 'pendaftar-'.$school->slug.'-'.now()->format('Ymd').'.csv', false);
@@ -171,8 +235,17 @@ class RegistrationController extends Controller
     public function exportAll(Request $request)
     {
         $ids = School::jenjang()->pluck('id')->all();
-        $rows = $this->allQuery($request, $ids)->with('school')
-            ->orderBy('school_id')->orderBy('year')->orderBy('seq')->get();
+        $builder = $this->allQuery($request, $ids)->with('school');
+        $allowedSort = ['school', 'reg_number', 'student_name', 'parent_name', 'stage', 'docs', 'status', 'created_at'];
+        [$sortCol, $sortDir, $isCustomSort] = TableQuery::resolveSort($request, $allowedSort, 'created_at', 'desc');
+
+        if ($isCustomSort) {
+            $this->applySort($builder, $sortCol, $sortDir, true);
+        } else {
+            $builder->orderBy('school_id')->orderBy('year')->orderBy('seq');
+        }
+
+        $rows = $builder->get();
 
         return $this->csv($rows, 'pendaftar-semua-jenjang-'.now()->format('Ymd').'.csv', true);
     }
@@ -362,26 +435,164 @@ class RegistrationController extends Controller
         return $this->filtered($builder, $request);
     }
 
-    /** Filter yang dipakai bersama: tahun, status, tahap, dan pencarian. */
+    /** Filter yang dipakai bersama: tahun, status, tahap, berkas, tanggal, pencarian global & per kolom. */
     private function filtered($builder, Request $request)
     {
-        $status = $request->query('status');
+        $status = trim((string) $request->query('status', ''));
         $stage = (int) $request->query('stage');
         $year = (int) $request->query('year');
-        $q = trim((string) $request->query('q'));
+        $q = trim((string) $request->query('q', ''));
+        $regNumber = trim((string) $request->query('reg_number', ''));
+        $studentName = trim((string) $request->query('student_name', ''));
+        $parentName = trim((string) $request->query('parent_name', ''));
+        $docs = trim((string) $request->query('docs', ''));
+        $date = $request->query('date');
 
-        return $builder
+        $builder
             ->when($year > 0, fn ($b) => $b->where('year', $year))
-            ->when($status && array_key_exists($status, Registration::STATUSES), fn ($b) => $b->where('status', $status))
+            ->when($status !== '' && array_key_exists($status, Registration::STATUSES), fn ($b) => $b->where('status', $status))
             ->when(array_key_exists($stage, Registration::STAGES), fn ($b) => $b->where('stage', $stage))
-            ->when($q !== '', function ($b) use ($q) {
-                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], mb_strtolower($q)).'%';
-                $b->where(function ($w) use ($like) {
-                    $w->whereRaw('LOWER(student_name) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(reg_number) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(parent_name) LIKE ?', [$like]);
+            ->when(TableQuery::isDateInput($date), fn ($b) => $b->whereDate('created_at', trim((string) $date)));
+
+        if ($docs === 'lengkap') {
+            $builder->where('docs_verified', true);
+        } elseif ($docs === 'perlu_dicek') {
+            $builder->where('docs_verified', false)
+                ->whereNotNull('doc_birth_cert')->where('doc_birth_cert', '!=', '')
+                ->whereNotNull('doc_family_card')->where('doc_family_card', '!=', '')
+                ->whereNotNull('doc_photo')->where('doc_photo', '!=', '');
+        } elseif ($docs === 'kurang') {
+            $builder->where('docs_verified', false)
+                ->where(function ($w) {
+                    $w->whereNull('doc_birth_cert')->orWhere('doc_birth_cert', '')
+                        ->orWhereNull('doc_family_card')->orWhere('doc_family_card', '')
+                        ->orWhereNull('doc_photo')->orWhere('doc_photo', '');
                 });
-            });
+        }
+
+        if ($q !== '') {
+            TableQuery::whereAnyLike($builder, ['student_name', 'reg_number', 'parent_name', 'parent_phone'], $q);
+        }
+
+        if ($regNumber !== '') {
+            TableQuery::whereLike($builder, 'reg_number', $regNumber);
+        }
+
+        if ($studentName !== '') {
+            TableQuery::whereLike($builder, 'student_name', $studentName);
+        }
+
+        if ($parentName !== '') {
+            TableQuery::whereAnyLike($builder, ['parent_name', 'parent_phone'], $parentName);
+        }
+
+        return $builder;
+    }
+
+    /** Pengurutan tabel pendaftar berdasarkan kolom yang diklik di header. */
+    private function applySort($builder, string $sortCol, string $sortDir, bool $withSchool)
+    {
+        match ($sortCol) {
+            'school' => $builder->orderBy(
+                School::selectRaw('LOWER(name)')
+                    ->whereColumn('schools.id', 'registrations.school_id')
+                    ->limit(1),
+                $sortDir
+            )->orderBy('registrations.year', $sortDir)->orderBy('registrations.seq', $sortDir),
+            'reg_number' => $withSchool
+                ? $builder->orderByRaw("LOWER(registrations.reg_number) {$sortDir}")
+                    ->orderBy('registrations.year', $sortDir)
+                    ->orderBy('registrations.seq', $sortDir)
+                : $builder->orderBy('registrations.year', $sortDir)
+                    ->orderBy('registrations.seq', $sortDir),
+            'student_name' => $builder->orderByRaw("LOWER(registrations.student_name) {$sortDir}"),
+            'parent_name' => $builder->orderByRaw("LOWER(registrations.parent_name) {$sortDir}"),
+            'stage' => $builder->orderBy('registrations.stage', $sortDir),
+            'docs' => $builder->orderByRaw(
+                "CASE WHEN registrations.docs_verified THEN 3 "
+                ."WHEN COALESCE(registrations.doc_birth_cert, '') <> '' "
+                ."AND COALESCE(registrations.doc_family_card, '') <> '' "
+                ."AND COALESCE(registrations.doc_photo, '') <> '' THEN 2 "
+                ."ELSE 1 END {$sortDir}"
+            ),
+            'status' => $builder->orderByRaw(
+                "CASE registrations.status "
+                ."WHEN 'diproses' THEN 1 "
+                ."WHEN 'diterima' THEN 2 "
+                ."WHEN 'ditolak' THEN 3 "
+                ."ELSE 4 END {$sortDir}"
+            ),
+            default => $builder->orderBy('registrations.created_at', $sortDir),
+        };
+
+        return $builder->orderBy('registrations.id', $sortDir === 'asc' ? 'asc' : 'desc');
+    }
+
+    private function extractFilters(Request $request, bool $withSchool): array
+    {
+        $date = $request->query('date');
+        $docs = trim((string) $request->query('docs', ''));
+        $status = trim((string) $request->query('status', ''));
+        $stageRaw = trim((string) $request->query('stage', ''));
+
+        $filters = [
+            'year' => (int) $request->query('year'),
+            'stage' => array_key_exists((int) $stageRaw, Registration::STAGES) ? (string) (int) $stageRaw : '',
+            'status' => array_key_exists($status, Registration::STATUSES) ? $status : '',
+            'docs' => array_key_exists($docs, self::DOC_FILTERS) ? $docs : '',
+            'q' => trim((string) $request->query('q', '')),
+            'reg_number' => trim((string) $request->query('reg_number', '')),
+            'student_name' => trim((string) $request->query('student_name', '')),
+            'parent_name' => trim((string) $request->query('parent_name', '')),
+            'date' => TableQuery::isDateInput($date) ? trim((string) $date) : '',
+        ];
+
+        if ($withSchool) {
+            $filters['school'] = (int) $request->query('school');
+        }
+
+        return $filters;
+    }
+
+    private function activeFilterLabels(array $filters, ?Collection $schools = null): array
+    {
+        $chips = [];
+
+        if (! empty($filters['school']) && $schools) {
+            $schoolName = $schools->firstWhere('id', $filters['school'])?->name;
+            if ($schoolName) {
+                $chips[] = 'Sekolah: '.$schoolName;
+            }
+        }
+        if (! empty($filters['year'])) {
+            $chips[] = 'Tahun: '.$filters['year'];
+        }
+        if ($filters['q'] !== '') {
+            $chips[] = 'Cari: "'.$filters['q'].'"';
+        }
+        if ($filters['reg_number'] !== '') {
+            $chips[] = 'No. Pendaftaran: "'.$filters['reg_number'].'"';
+        }
+        if ($filters['student_name'] !== '') {
+            $chips[] = 'Calon siswa: "'.$filters['student_name'].'"';
+        }
+        if ($filters['parent_name'] !== '') {
+            $chips[] = 'Orang tua/wali: "'.$filters['parent_name'].'"';
+        }
+        if ($filters['stage'] !== '') {
+            $chips[] = 'Tahap: '.$filters['stage'].'. '.Registration::STAGES[(int) $filters['stage']];
+        }
+        if ($filters['docs'] !== '') {
+            $chips[] = 'Berkas: '.self::DOC_FILTERS[$filters['docs']];
+        }
+        if ($filters['status'] !== '') {
+            $chips[] = 'Status: '.Registration::STATUSES[$filters['status']];
+        }
+        if ($filters['date'] !== '') {
+            $chips[] = 'Daftar: '.date('d/m/Y', strtotime($filters['date']));
+        }
+
+        return $chips;
     }
 
     /** Admin sekolah hanya bisa membuka pendaftar sekolahnya; super admin bisa membuka semua jenjang. */

@@ -3,6 +3,10 @@
 @section('title', 'Akun Pengguna')
 
 @section('content')
+@php
+    $resetUrl = route('admin.users.index');
+@endphp
+
 <div class="admin-page-header">
     <div class="admin-page-header-info">
         <div class="admin-page-icon" style="background: rgba(139, 92, 246, 0.16); color: #8b5cf6;">
@@ -21,21 +25,127 @@
     </a>
 </div>
 
+<form id="usersFilterForm" method="get" action="{{ $resetUrl }}" data-table-filter>
+    @if ($isCustomSort)
+        <input type="hidden" name="sort" value="{{ $activeSort }}">
+        <input type="hidden" name="dir" value="{{ $activeDir }}">
+    @endif
+</form>
+
 <div class="table-wrapper-card">
+    <div class="table-card-topbar">
+        <div class="table-topbar-left">
+            <div class="table-search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text"
+                       name="q"
+                       form="usersFilterForm"
+                       value="{{ $filters['q'] }}"
+                       placeholder="Cari cepat nama atau email akun...">
+            </div>
+            <button type="submit" form="usersFilterForm" class="btn-filter-apply">Terapkan</button>
+            @if ($hasActiveFilters)
+                <a href="{{ $resetUrl }}" class="btn-filter-reset">✕ Reset</a>
+            @endif
+        </div>
+        <div class="table-card-stat">
+            Menampilkan <strong>{{ $users->count() }}</strong> dari <strong>{{ $totalAll }}</strong> akun
+        </div>
+    </div>
+
+    @if ($activeFilters !== [] || $isCustomSort)
+        <div class="active-filter-bar">
+            <span class="active-filter-label">Filter aktif:</span>
+            @if ($isCustomSort && isset($sortLabels[$activeSort]))
+                <span class="filter-chip chip-sort">
+                    Urut: {{ $sortLabels[$activeSort]['label'] }} ({{ \App\Support\TableQuery::directionBadge($sortLabels[$activeSort]['type'], $activeDir) }})
+                </span>
+            @endif
+            @foreach ($activeFilters as $chip)
+                <span class="filter-chip">{{ $chip }}</span>
+            @endforeach
+        </div>
+    @endif
+
     <div class="table-responsive">
         <table class="table">
             <thead>
                 <tr>
-                    <th>Nama</th>
-                    <th>Email</th>
-                    <th>Peran</th>
-                    <th>Sekolah</th>
-                    <th>Status</th>
+                    @include('admin._th-sort', ['col' => 'name', 'label' => 'Nama', 'type' => 'text', 'activeSort' => $activeSort, 'activeDir' => $activeDir])
+                    @include('admin._th-sort', ['col' => 'email', 'label' => 'Email', 'type' => 'text', 'activeSort' => $activeSort, 'activeDir' => $activeDir])
+                    @include('admin._th-sort', ['col' => 'role', 'label' => 'Peran', 'type' => 'text', 'activeSort' => $activeSort, 'activeDir' => $activeDir])
+                    @include('admin._th-sort', ['col' => 'school', 'label' => 'Sekolah', 'type' => 'text', 'activeSort' => $activeSort, 'activeDir' => $activeDir])
+                    @include('admin._th-sort', ['col' => 'is_active', 'label' => 'Status', 'type' => 'bool', 'activeSort' => $activeSort, 'activeDir' => $activeDir])
                     <th class="right">Aksi</th>
+                </tr>
+                <tr class="table-filter-row">
+                    <th>
+                        <input type="text"
+                               name="name"
+                               form="usersFilterForm"
+                               value="{{ $filters['name'] }}"
+                               placeholder="Filter nama..."
+                               aria-label="Filter nama akun"
+                               class="col-filter-input {{ $filters['name'] !== '' ? 'has-value' : '' }}">
+                    </th>
+                    <th>
+                        <input type="text"
+                               name="email"
+                               form="usersFilterForm"
+                               value="{{ $filters['email'] }}"
+                               placeholder="Filter email..."
+                               aria-label="Filter email akun"
+                               class="col-filter-input {{ $filters['email'] !== '' ? 'has-value' : '' }}">
+                    </th>
+                    <th>
+                        @if ($isSuper)
+                            <select name="role"
+                                    form="usersFilterForm"
+                                    data-auto-submit
+                                    aria-label="Filter peran"
+                                    class="col-filter-select {{ $filters['role'] !== '' ? 'has-value' : '' }}">
+                                <option value="">Semua peran</option>
+                                @foreach ($roles as $key => $label)
+                                    <option value="{{ $key }}" @selected($filters['role'] === $key)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+                    </th>
+                    <th>
+                        @if ($isSuper)
+                            <select name="school"
+                                    form="usersFilterForm"
+                                    data-auto-submit
+                                    aria-label="Filter sekolah"
+                                    class="col-filter-select {{ $filters['school'] !== '' ? 'has-value' : '' }}">
+                                <option value="">Semua</option>
+                                <option value="none" @selected($filters['school'] === 'none')>Semua Sekolah (Yayasan)</option>
+                                @foreach ($schools as $s)
+                                    <option value="{{ $s->id }}" @selected($filters['school'] === (string) $s->id)>{{ $s->name }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+                    </th>
+                    <th>
+                        <select name="is_active"
+                                form="usersFilterForm"
+                                data-auto-submit
+                                aria-label="Filter status akun"
+                                class="col-filter-select {{ $filters['isActive'] !== '' ? 'has-value' : '' }}">
+                            <option value="">Semua</option>
+                            <option value="1" @selected($filters['isActive'] === '1')>Aktif</option>
+                            <option value="0" @selected($filters['isActive'] === '0')>Nonaktif</option>
+                        </select>
+                    </th>
+                    <th class="right">
+                        <div class="col-filter-actions">
+                            <button type="submit" form="usersFilterForm" class="btn-col-go">Filter</button>
+                        </div>
+                    </th>
                 </tr>
             </thead>
             <tbody>
-                @foreach ($users as $u)
+                @forelse ($users as $u)
                     <tr>
                         <td>
                             <strong class="cell-title">{{ $u->name }}</strong>
@@ -72,7 +182,20 @@
                             </div>
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="6" class="muted" style="text-align: center; padding: 2.5rem;">
+                            @if ($totalAll > 0 && $hasActiveFilters)
+                                Tidak ada akun yang cocok dengan filter saat ini.
+                                <div style="margin-top:.75rem">
+                                    <a class="btn btn-sm" href="{{ $resetUrl }}">Reset Semua Filter</a>
+                                </div>
+                            @else
+                                Belum ada akun pengguna.
+                            @endif
+                        </td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
