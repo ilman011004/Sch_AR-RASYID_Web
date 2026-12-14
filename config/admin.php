@@ -293,7 +293,8 @@ return [
         ],
 
         'Statistik Beranda' => [
-            ['name' => 'stat_students', 'label' => 'Total siswa aktif', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:100000'],
+            ['name' => 'stat_students', 'label' => 'Total siswa aktif', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:100000',
+                'help' => 'Kosongkan agar dihitung otomatis dari daftar siswa berstatus aktif.'],
             ['name' => 'stat_staff', 'label' => 'Total tenaga pendidik & kependidikan', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:100000',
                 'help' => 'Kosongkan agar dihitung otomatis dari daftar pegawai.'],
             ['name' => 'stat_achievements', 'label' => 'Total prestasi', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:100000',

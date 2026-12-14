@@ -358,6 +358,29 @@ Pantau status pendaftaran: {{ route('ppdb.status', $r->school) }}
                     <button class="btn btn-sm" type="submit">Simpan hasil &amp; beri tahu</button>
                 </form>
 
+                @if ($r->status === 'diterima')
+                    <div style="margin-top:1rem; padding:.75rem .9rem; border-radius:10px; background:#f0fdfa; border:1px solid #99f6e4; font-size:.86rem;">
+                        @if ($r->student)
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem;">
+                                <span style="color:#0f766e; font-weight:700;">✓ Sudah tercatat di Data Siswa &amp; Orang Tua</span>
+                                @if ($r->school_id === \App\Support\AdminContext::schoolId())
+                                    <a class="btn-action-edit" href="{{ route('admin.students.edit', $r->student->id) }}">Lihat Data Siswa →</a>
+                                @else
+                                    <small>Pilih jenjang <strong>{{ $r->school?->name }}</strong> di sidebar untuk membuka Data Siswa.</small>
+                                @endif
+                            </div>
+                        @else
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem;">
+                                <span style="color:#475569;">Belum masuk ke Data Siswa &amp; Orang Tua jenjang ini.</span>
+                                <form method="post" action="{{ route('admin.ppdb.sync-student', $r->id) }}" style="margin:0">
+                                    @csrf
+                                    <button class="btn btn-sm" type="submit">+ Salin ke Data Siswa</button>
+                                </form>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
                 @if ($r->stage > 1)
                     <form method="post" action="{{ route('admin.ppdb.update', $r->id) }}" style="margin-top:1rem"
                           onsubmit="return confirm('Kembalikan ke tahap sebelumnya?')">

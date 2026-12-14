@@ -59,6 +59,11 @@
             @endunless
         @endif
 
+        @if ($canManage && ! $currentSchool->isFoundation())
+            <a href="{{ route('admin.students.index') }}" @class(['active' => request()->routeIs('admin.students.*')])>Data Siswa</a>
+            <a href="{{ route('admin.parents.index') }}" @class(['active' => request()->routeIs('admin.parents.*')])>Data Orang Tua</a>
+        @endif
+
         @if ($canManage)
             <a href="{{ route('admin.messages.index') }}" @class(['active' => request()->routeIs('admin.messages.*')])>Pesan Masuk</a>
             <a href="{{ route('admin.settings') }}" @class(['active' => request()->routeIs('admin.settings*')])>Pengaturan Sekolah</a>

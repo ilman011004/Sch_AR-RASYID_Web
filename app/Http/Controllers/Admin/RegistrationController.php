@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Registration;
 use App\Models\School;
 use App\Support\AdminContext;
+use App\Support\PpdbStudentSync;
 use App\Support\TableQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -135,11 +136,30 @@ class RegistrationController extends Controller
     public function show(int $id)
     {
         return view('admin.ppdb.show', [
-            'r' => $this->find($id),
+            'r' => $this->find($id)->load('student'),
             'docs' => Registration::DOCS,
             'stages' => Registration::STAGES,
             'testModes' => Registration::TEST_MODES,
         ]);
+    }
+
+    /** Salin manual satu pendaftar yang sudah diterima ke Data Siswa & Orang Tua. */
+    public function syncStudent(int $id): RedirectResponse
+    {
+        $r = $this->find($id);
+
+        if ($r->status !== 'diterima') {
+            return back()->withErrors(['action' => 'Hanya pendaftar berstatus Diterima yang dapat disalin ke Data Siswa.']);
+        }
+
+        $result = PpdbStudentSync::syncFromRegistration($r);
+
+        return back()->with(
+            'status',
+            $result['created']
+                ? 'Data siswa dan orang tua berhasil disalin dari formulir PPDB.'
+                : 'Pendaftar ini sudah tercatat di Data Siswa.'
+        );
     }
 
     /**
@@ -375,9 +395,18 @@ class RegistrationController extends Controller
         }
 
         $r->update(['stage' => 4, 'status' => $result]);
+
+        $syncedNote = '';
+        if ($result === 'diterima') {
+            $sync = PpdbStudentSync::syncFromRegistration($r);
+            $syncedNote = $sync['created']
+                ? ' Data siswa & orang tua otomatis disalin ke buku induk.'
+                : ' Data siswa sudah tercatat di buku induk.';
+        }
+
         $this->notify($r, $result === 'diterima' ? 'Selamat, Anda Diterima' : 'Hasil Penerimaan');
 
-        return back()->with('status', 'Hasil akhir disimpan. Pendaftar diberi tahu lewat email (jika tersedia).');
+        return back()->with('status', 'Hasil akhir disimpan.'.$syncedNote.' Pendaftar diberi tahu lewat email (jika tersedia).');
     }
 
     private function back(Registration $r): RedirectResponse

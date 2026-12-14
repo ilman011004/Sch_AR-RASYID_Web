@@ -11,6 +11,8 @@ use App\Models\Program;
 use App\Models\Registration;
 use App\Models\Slide;
 use App\Models\Staff;
+use App\Models\Student;
+use App\Models\StudentParent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -96,6 +98,16 @@ class School extends Model
     public function registrations(): HasMany
     {
         return $this->hasMany(Registration::class);
+    }
+
+    public function students(): HasMany
+    {
+        return $this->hasMany(Student::class);
+    }
+
+    public function studentParents(): HasMany
+    {
+        return $this->hasMany(StudentParent::class);
     }
 
     public function messages(): HasMany

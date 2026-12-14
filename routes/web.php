@@ -9,6 +9,8 @@ use App\Http\Controllers\Admin\ResourceController;
 use App\Http\Controllers\Admin\SchoolController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SliderPhotoController;
+use App\Http\Controllers\Admin\StudentController;
+use App\Http\Controllers\Admin\StudentParentController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PpdbAuthController;
@@ -61,9 +63,34 @@ Route::middleware(['auth', EnsureRole::class.':super_admin,admin,operator'])
             Route::get('ppdb/export', [RegistrationController::class, 'export'])->name('ppdb.export');
             Route::get('ppdb/{id}', [RegistrationController::class, 'show'])->whereNumber('id')->name('ppdb.show');
             Route::put('ppdb/{id}', [RegistrationController::class, 'update'])->whereNumber('id')->name('ppdb.update');
+            Route::post('ppdb/{id}/sinkron-siswa', [RegistrationController::class, 'syncStudent'])->whereNumber('id')->name('ppdb.sync-student');
             Route::delete('ppdb/{id}', [RegistrationController::class, 'destroy'])->whereNumber('id')->name('ppdb.destroy');
             Route::get('ppdb/{id}/dokumen/{field}', [RegistrationController::class, 'document'])
                 ->whereNumber('id')->name('ppdb.document');
+
+            // Data Siswa per jenjang (PAUD sampai SMA)
+            Route::prefix('siswa')->name('students.')->group(function () {
+                Route::get('/', [StudentController::class, 'index'])->name('index');
+                Route::get('export', [StudentController::class, 'export'])->name('export');
+                Route::post('sinkron-ppdb', [StudentController::class, 'syncPpdb'])->name('sync-ppdb');
+                Route::get('create', [StudentController::class, 'create'])->name('create');
+                Route::post('/', [StudentController::class, 'store'])->name('store');
+                Route::get('{id}/edit', [StudentController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::match(['put', 'post'], '{id}', [StudentController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('{id}', [StudentController::class, 'destroy'])->whereNumber('id')->name('destroy');
+                Route::get('{id}/foto', [StudentController::class, 'photo'])->whereNumber('id')->name('photo');
+            });
+
+            // Data Orang Tua / Wali per jenjang (PAUD sampai SMA)
+            Route::prefix('orang-tua')->name('parents.')->group(function () {
+                Route::get('/', [StudentParentController::class, 'index'])->name('index');
+                Route::get('export', [StudentParentController::class, 'export'])->name('export');
+                Route::get('create', [StudentParentController::class, 'create'])->name('create');
+                Route::post('/', [StudentParentController::class, 'store'])->name('store');
+                Route::get('{id}/edit', [StudentParentController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('{id}', [StudentParentController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('{id}', [StudentParentController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            });
 
             // Pesan kontak: dibatasi per jenjang di MessageController (AdminContext::schoolId())
             Route::get('pesan', [MessageController::class, 'index'])->name('messages.index');

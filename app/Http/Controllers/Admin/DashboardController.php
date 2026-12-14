@@ -19,6 +19,8 @@ class DashboardController extends Controller
                 'pending' => $school->posts()->where('status', 'pending')->count(),
                 'photos' => $school->galleries()->count(),
                 'new_reg' => $school->registrations()->where('status', 'diproses')->where('stage', 1)->count(),
+                'students' => $school->isFoundation() ? 0 : $school->students()->where('status', 'aktif')->count(),
+                'parents' => $school->isFoundation() ? 0 : $school->studentParents()->count(),
                 'unread' => $school->messages()->where('is_read', false)->count(),
             ],
         ]);

@@ -55,7 +55,7 @@ class SiteController extends Controller
             'photos' => $photos,
             'faqs' => $school->faqs()->orderBy('sort')->orderBy('id')->get(),
             'stats' => [
-                'Siswa aktif' => $school->stat_students ?? 0,
+                'Siswa aktif' => $school->stat_students ?? $school->students()->where('status', 'aktif')->count(),
                 'Tenaga pendidik & kependidikan' => $school->stat_staff ?? $school->staff()->count(),
                 'Prestasi' => $school->stat_achievements ?? $school->galleries()->where('category', 'prestasi')->count(),
             ],

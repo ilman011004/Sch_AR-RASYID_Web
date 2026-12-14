@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Registration extends Model
 {
@@ -131,6 +132,12 @@ class Registration extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Data siswa hasil salinan dari pendaftaran ini (jika sudah diterima & disinkronkan). */
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class);
     }
 
     public function statusLabel(): string

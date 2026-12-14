@@ -49,6 +49,26 @@
             <div class="stat-label">Pendaftar Baru</div>
         </a>
 
+        @unless ($school->isFoundation())
+            <a class="stat-card card-blue" href="{{ route('admin.students.index', ['status' => 'aktif']) }}">
+                <div class="stat-card-head">
+                    <span class="stat-icon">🎒</span>
+                    <span class="stat-badge">Siswa</span>
+                </div>
+                <div class="n">{{ $counts['students'] }}</div>
+                <div class="stat-label">Siswa Aktif</div>
+            </a>
+
+            <a class="stat-card card-emerald" href="{{ route('admin.parents.index') }}">
+                <div class="stat-card-head">
+                    <span class="stat-icon">👨‍👩‍👧</span>
+                    <span class="stat-badge">Wali</span>
+                </div>
+                <div class="n">{{ $counts['parents'] }}</div>
+                <div class="stat-label">Data Orang Tua</div>
+            </a>
+        @endunless
+
         <a class="stat-card card-rose" href="{{ route('admin.messages.index') }}">
             <div class="stat-card-head">
                 <span class="stat-icon">✉️</span>
