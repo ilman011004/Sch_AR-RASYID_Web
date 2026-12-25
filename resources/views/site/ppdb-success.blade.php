@@ -29,4 +29,10 @@
         </p>
     </div>
 </section>
+
+@auth
+<script>
+    try { localStorage.removeItem('ppdb_draft_s{{ $school->id }}_u{{ auth()->id() }}'); } catch (_) {}
+</script>
+@endauth
 @endsection

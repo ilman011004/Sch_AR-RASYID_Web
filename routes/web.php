@@ -217,6 +217,10 @@ $schoolRoutes = function () {
     Route::middleware(['auth', EnsureRole::class.':parent'])->group(function () {
         Route::get('/ppdb/formulir', [PpdbController::class, 'form'])->name('ppdb.form');
         Route::post('/ppdb/formulir', [PpdbController::class, 'store'])->middleware('throttle:5,10')->name('ppdb.store');
+        Route::post('/ppdb/formulir/draft', [PpdbController::class, 'saveDraft'])->middleware('throttle:60,1')->name('ppdb.draft.save');
+        Route::post('/ppdb/formulir/draft-file', [PpdbController::class, 'uploadDraftFile'])->middleware('throttle:30,1')->name('ppdb.draft.file');
+        Route::post('/ppdb/formulir/draft-file/hapus', [PpdbController::class, 'deleteDraftFile'])->middleware('throttle:30,1')->name('ppdb.draft.file.delete');
+        Route::post('/ppdb/formulir/draft/reset', [PpdbController::class, 'resetDraft'])->middleware('throttle:20,1')->name('ppdb.draft.reset');
         Route::get('/ppdb/berhasil', [PpdbController::class, 'success'])->name('ppdb.success');
     });
 };

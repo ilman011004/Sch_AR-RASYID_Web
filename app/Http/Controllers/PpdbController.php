@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PpdbDraft;
 use App\Models\Registration;
 use App\Models\School;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class PpdbController extends Controller
@@ -17,7 +20,7 @@ class PpdbController extends Controller
         return view('site.ppdb', ['school' => $school, 'open' => $school->ppdbIsOpen()]);
     }
 
-    /** Halaman formulir (wajib login). */
+    /** Halaman formulir (wajib login). Memuat draf otomatis bila tersedia agar bisa lanjut dari langkah terakhir. */
     public function form(Request $request, School $school)
     {
         if (! $school->ppdbIsOpen()) {
@@ -26,12 +29,237 @@ class PpdbController extends Controller
 
         $myRegistrations = $this->myRegistrations($request, $school);
         $schema = $school->getFormSchema();
+        $totalPages = count($schema['pages'] ?? []);
+
+        $draft = PpdbDraft::where('school_id', $school->id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        $draftFiles = [];
+        if ($draft && is_array($draft->files)) {
+            $validFiles = [];
+            $changed = false;
+            foreach ($draft->files as $fId => $meta) {
+                $path = is_array($meta) ? ($meta['path'] ?? null) : null;
+                if ($path && Storage::disk('local')->exists($path)) {
+                    $validFiles[$fId] = $meta;
+                    $draftFiles[$fId] = [
+                        'name' => (string) ($meta['name'] ?? basename($path)),
+                        'size' => (int) ($meta['size'] ?? 0),
+                    ];
+                } else {
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $draft->update(['files' => $validFiles ?: null]);
+            }
+        }
+
+        $draftStep = $draft ? min(max((int) $draft->current_step, 0), max($totalPages - 1, 0)) : 0;
+        $latestSubmittedAt = $myRegistrations->max('created_at')?->getTimestampMs() ?? 0;
 
         return view('site.ppdb-form', [
             'school' => $school,
             'schema' => $schema,
             'myRegistrations' => $myRegistrations,
+            'draft' => $draft,
+            'draftData' => is_array($draft?->data) ? $draft->data : [],
+            'draftFiles' => $draftFiles,
+            'draftStep' => $draftStep,
+            'draftUpdatedAt' => $draft?->updated_at?->getTimestampMs() ?? 0,
+            'latestSubmittedAt' => $latestSubmittedAt,
         ]);
+    }
+
+    /** Simpan draf formulir otomatis ke server (dipanggil di latar belakang saat mengetik / pindah langkah). */
+    public function saveDraft(Request $request, School $school): JsonResponse
+    {
+        if (! $school->ppdbIsOpen()) {
+            return response()->json(['ok' => false, 'message' => 'Pendaftaran sedang ditutup.'], 403);
+        }
+
+        $schema = $school->getFormSchema();
+        $pages = $schema['pages'] ?? [];
+        $maxStep = max(count($pages) - 1, 0);
+
+        $step = min(max((int) $request->input('current_step', 0), 0), $maxStep);
+        $rawData = $request->input('data');
+        $rawData = is_array($rawData) ? $rawData : [];
+
+        $cleanData = [];
+        foreach ($pages as $page) {
+            foreach ($page['fields'] ?? [] as $field) {
+                $type = $field['type'] ?? 'text';
+                if (in_array($type, ['section', 'file'], true)) {
+                    continue;
+                }
+
+                $fId = $field['id'] ?? null;
+                if (! $fId || ! array_key_exists($fId, $rawData)) {
+                    continue;
+                }
+
+                $val = $rawData[$fId];
+
+                if ($type === 'checkbox') {
+                    if (is_array($val)) {
+                        $items = [];
+                        foreach (array_slice($val, 0, 30) as $v) {
+                            if (is_scalar($v) && trim((string) $v) !== '') {
+                                $items[] = mb_substr(trim((string) $v), 0, 255);
+                            }
+                        }
+                        if ($items !== []) {
+                            $cleanData[$fId] = array_values(array_unique($items));
+                        }
+                    }
+                } elseif ($type === 'region') {
+                    if (is_array($val)) {
+                        $parts = [];
+                        foreach (['provinsi', 'kabupaten', 'kecamatan', 'desa', 'detail'] as $k) {
+                            $v = isset($val[$k]) && is_scalar($val[$k]) ? trim((string) $val[$k]) : '';
+                            if ($v !== '') {
+                                $parts[$k] = mb_substr($v, 0, $k === 'detail' ? 255 : 120);
+                            }
+                        }
+                        if ($parts !== []) {
+                            $cleanData[$fId] = $parts;
+                        }
+                    }
+                } elseif (is_scalar($val)) {
+                    $str = trim((string) $val);
+                    if ($str !== '') {
+                        $limit = $type === 'paragraph' ? 2500 : 255;
+                        $cleanData[$fId] = mb_substr($str, 0, $limit);
+                    }
+                }
+            }
+        }
+
+        $draft = PpdbDraft::firstOrNew([
+            'school_id' => $school->id,
+            'user_id' => $request->user()->id,
+        ]);
+        $draft->current_step = $step;
+        $draft->data = $cleanData ?: null;
+        $draft->updated_at = now();
+        $draft->save();
+
+        return response()->json([
+            'ok' => true,
+            'current_step' => $draft->current_step,
+            'updated_at' => $draft->updated_at->getTimestampMs(),
+            'saved_time' => $draft->updated_at->timezone(config('school.timezone', 'Asia/Makassar'))->format('H:i'),
+        ]);
+    }
+
+    /** Unggah berkas dokumen ke draf sementara agar tidak perlu unggah ulang jika halaman ter-refresh. */
+    public function uploadDraftFile(Request $request, School $school): JsonResponse
+    {
+        if (! $school->ppdbIsOpen()) {
+            return response()->json(['ok' => false, 'message' => 'Pendaftaran sedang ditutup.'], 403);
+        }
+
+        $schema = $school->getFormSchema();
+        $fileFieldIds = [];
+        foreach ($schema['pages'] ?? [] as $page) {
+            foreach ($page['fields'] ?? [] as $field) {
+                if (($field['type'] ?? '') === 'file' && ! empty($field['id'])) {
+                    $fileFieldIds[] = $field['id'];
+                }
+            }
+        }
+
+        $validated = $request->validate([
+            'field_id' => ['required', 'string', Rule::in($fileFieldIds)],
+            'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'file.mimes' => 'Berkas harus berupa file JPG, PNG, atau PDF.',
+            'file.max' => 'Ukuran berkas maksimal 2 MB.',
+        ], [
+            'field_id' => 'kolom berkas',
+            'file' => 'berkas',
+        ]);
+
+        $fieldId = $validated['field_id'];
+        $uploaded = $request->file('file');
+
+        $draft = PpdbDraft::firstOrNew([
+            'school_id' => $school->id,
+            'user_id' => $request->user()->id,
+        ]);
+
+        $files = is_array($draft->files) ? $draft->files : [];
+        if (! empty($files[$fieldId]['path'])) {
+            Storage::disk('local')->delete($files[$fieldId]['path']);
+        }
+
+        $path = $uploaded->store('ppdb-drafts/'.$school->id.'/'.$request->user()->id, 'local');
+        $files[$fieldId] = [
+            'path' => $path,
+            'name' => mb_substr($uploaded->getClientOriginalName(), 0, 120),
+            'size' => (int) $uploaded->getSize(),
+        ];
+
+        $draft->files = $files;
+        $draft->updated_at = now();
+        $draft->save();
+
+        return response()->json([
+            'ok' => true,
+            'field_id' => $fieldId,
+            'name' => $files[$fieldId]['name'],
+            'size' => $files[$fieldId]['size'],
+            'updated_at' => $draft->updated_at->getTimestampMs(),
+            'saved_time' => $draft->updated_at->timezone(config('school.timezone', 'Asia/Makassar'))->format('H:i'),
+        ]);
+    }
+
+    /** Hapus satu berkas yang tersimpan di draf sementara. */
+    public function deleteDraftFile(Request $request, School $school): JsonResponse
+    {
+        $fieldId = trim((string) $request->input('field_id', ''));
+        if ($fieldId === '') {
+            return response()->json(['ok' => false], 422);
+        }
+
+        $draft = PpdbDraft::where('school_id', $school->id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if ($draft && is_array($draft->files) && isset($draft->files[$fieldId])) {
+            $files = $draft->files;
+            if (! empty($files[$fieldId]['path'])) {
+                Storage::disk('local')->delete($files[$fieldId]['path']);
+            }
+            unset($files[$fieldId]);
+            $draft->files = $files ?: null;
+            $draft->updated_at = now();
+            $draft->save();
+        }
+
+        return response()->json(['ok' => true, 'field_id' => $fieldId]);
+    }
+
+    /** Hapus seluruh draf formulir untuk mulai mengisi dari awal. */
+    public function resetDraft(Request $request, School $school)
+    {
+        $draft = PpdbDraft::where('school_id', $school->id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if ($draft) {
+            $draft->purgeFilesAndDelete();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return redirect()->route('ppdb.form', $school)
+            ->with('status', 'Draf formulir berhasil dihapus. Anda dapat mengisi dari awal.')
+            ->with('ppdb_draft_cleared', true);
     }
 
     public function store(Request $request, School $school)
@@ -41,6 +269,19 @@ class PpdbController extends Controller
         }
 
         $schema = $school->getFormSchema();
+        $draft = PpdbDraft::where('school_id', $school->id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        $existingDraftFiles = [];
+        if ($draft && is_array($draft->files)) {
+            foreach ($draft->files as $dfId => $meta) {
+                $path = is_array($meta) ? ($meta['path'] ?? null) : null;
+                if ($path && Storage::disk('local')->exists($path)) {
+                    $existingDraftFiles[$dfId] = $path;
+                }
+            }
+        }
 
         $rules = [
             'website' => 'prohibited', // kolom jebakan bot
@@ -69,7 +310,8 @@ class PpdbController extends Controller
                 $messages[$fId.'.required'] = ':attribute wajib diisi.';
 
                 if ($field['type'] === 'file') {
-                    $rules[$fId] = $req.'|file|mimes:jpg,jpeg,png,pdf|max:2048';
+                    $fileReq = (! empty($field['required']) && ! isset($existingDraftFiles[$fId])) ? 'required' : 'nullable';
+                    $rules[$fId] = $fileReq.'|file|mimes:jpg,jpeg,png,pdf|max:2048';
                     $messages[$fId.'.mimes'] = ':attribute harus berupa file JPG, PNG, atau PDF.';
                     $messages[$fId.'.max'] = 'Ukuran :attribute maksimal 2 MB.';
                 } elseif ($field['type'] === 'checkbox') {
@@ -157,8 +399,19 @@ class PpdbController extends Controller
             }
 
             if ($field['type'] === 'file') {
+                $filePath = null;
                 if ($request->hasFile($fId)) {
                     $filePath = $request->file($fId)->store('ppdb/'.$school->id, 'local');
+                } elseif (isset($existingDraftFiles[$fId])) {
+                    $src = $existingDraftFiles[$fId];
+                    $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION));
+                    $dest = 'ppdb/'.$school->id.'/'.Str::uuid()->toString().($ext ? '.'.$ext : '');
+                    if (Storage::disk('local')->copy($src, $dest)) {
+                        $filePath = $dest;
+                    }
+                }
+
+                if ($filePath) {
                     if ($mapping && in_array($mapping, array_keys(Registration::DOCS), true)) {
                         $registrationData[$mapping] = $filePath;
                     }
@@ -231,6 +484,10 @@ class PpdbController extends Controller
                 'status' => 'diproses',
             ]);
         });
+
+        if ($draft) {
+            $draft->purgeFilesAndDelete();
+        }
 
         return redirect()->route('ppdb.success', $school)->with('reg', [
             'number' => $registration->reg_number,
