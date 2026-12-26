@@ -9,6 +9,8 @@ use App\Models\Gallery;
 use App\Models\Post;
 use App\Models\Program;
 use App\Models\Registration;
+use App\Models\SchoolRule;
+use App\Models\SchoolSurah;
 use App\Models\Slide;
 use App\Models\Staff;
 use App\Models\Student;
@@ -25,8 +27,8 @@ class School extends Model
     /** Daftar halaman yang bisa dimasukkan ke mode pemeliharaan per jenjang sekolah. */
     public const MAINTENANCE_PAGES = [
         'home' => 'Beranda',
-        'profile' => 'Profil (Sejarah, Visi Misi, Struktur, Pegawai)',
-        'programs' => 'Program Akademik',
+        'profile' => 'Profil (Sejarah, Visi Misi, Struktur, Pegawai, Tata Tertib)',
+        'programs' => 'Program Akademik (Program Unggulan, Kurikulum, Ekstrakurikuler, Hafalan Surah)',
         'news' => 'Berita & Pengumuman',
         'gallery' => 'Galeri Kegiatan',
         'contact' => 'Kontak',
@@ -108,6 +110,16 @@ class School extends Model
     public function studentParents(): HasMany
     {
         return $this->hasMany(StudentParent::class);
+    }
+
+    public function rules(): HasMany
+    {
+        return $this->hasMany(SchoolRule::class);
+    }
+
+    public function surahs(): HasMany
+    {
+        return $this->hasMany(SchoolSurah::class);
     }
 
     public function messages(): HasMany

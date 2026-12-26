@@ -1,7 +1,9 @@
 @extends('layouts.site')
 
 @section('title', $title.' — '.$school->name)
-@section('description', $title.' '.$school->name.'. Mengenal sejarah, visi misi, struktur organisasi, serta tenaga pendidik dan kependidikan kami.')
+@section('description', $page === 'tata-tertib'
+    ? 'Pedoman tata tertib, skor pelanggaran, dan pembinaan karakter siswa '.$school->name.'.'
+    : $title.' '.$school->name.'. Mengenal sejarah, visi misi, struktur organisasi, serta tenaga pendidik dan kependidikan kami.')
 
 @section('content')
 <section class="page-title">
@@ -129,6 +131,7 @@
                 <a href="{{ route('profile', ['school' => $school, 'page' => 'visi-misi']) }}">Visi &amp; Misi</a>
                 <a href="{{ route('profile', ['school' => $school, 'page' => 'struktur']) }}">Struktur Organisasi</a>
                 <a href="{{ route('profile', ['school' => $school, 'page' => 'pegawai']) }}">Pegawai</a>
+                <a href="{{ route('profile', ['school' => $school, 'page' => 'tata-tertib']) }}">Tata Tertib</a>
             </div>
         </div>
     </section>
@@ -147,7 +150,7 @@
         </div>
     </section>
 
-@else
+@elseif ($page === 'pegawai')
     {{-- Pegawai --}}
     <section class="section staff-page">
         <div class="wrap">
@@ -211,5 +214,8 @@
             @endif
         </div>
     </section>
+
+@elseif ($page === 'tata-tertib')
+    @include('site._tata-tertib')
 @endif
 @endsection

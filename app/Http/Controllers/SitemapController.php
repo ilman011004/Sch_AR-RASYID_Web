@@ -76,7 +76,7 @@ class SitemapController extends Controller
                 ];
 
                 // Profil jenjang
-                foreach (['sejarah', 'visi-misi', 'struktur', 'pegawai'] as $page) {
+                foreach (['sejarah', 'visi-misi', 'struktur', 'pegawai', 'tata-tertib'] as $page) {
                     $urls[] = [
                         'loc' => route('profile', ['school' => $school, 'page' => $page]),
                         'lastmod' => ($school->updated_at ?? now()->startOfMonth())->toAtomString(),
@@ -86,7 +86,7 @@ class SitemapController extends Controller
                 }
 
                 // Program jenjang
-                foreach (['unggulan', 'kurikulum', 'ekstrakurikuler'] as $page) {
+                foreach (['unggulan', 'kurikulum', 'ekstrakurikuler', 'hafalan-surah'] as $page) {
                     $urls[] = [
                         'loc' => route('programs', ['school' => $school, 'page' => $page]),
                         'lastmod' => ($school->updated_at ?? now()->startOfMonth())->toAtomString(),

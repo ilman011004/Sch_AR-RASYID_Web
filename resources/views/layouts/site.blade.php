@@ -4,11 +4,13 @@
         'visi-misi' => 'Visi, Misi, dan Tujuan',
         'struktur' => 'Struktur Organisasi',
         'pegawai' => 'Pegawai',
+        'tata-tertib' => 'Tata Tertib',
     ];
     $programPages = [
         'unggulan' => 'Program Unggulan',
         'kurikulum' => 'Kurikulum',
         'ekstrakurikuler' => 'Ekstrakurikuler',
+        'hafalan-surah' => 'Hafalan Surah',
     ];
     $socials = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'youtube' => 'YouTube', 'tiktok' => 'TikTok'];
 

@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\MessageController;
 use App\Http\Controllers\Admin\RegistrationController;
 use App\Http\Controllers\Admin\ResourceController;
 use App\Http\Controllers\Admin\SchoolController;
+use App\Http\Controllers\Admin\SchoolRuleController;
+use App\Http\Controllers\Admin\SchoolSurahController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SliderPhotoController;
 use App\Http\Controllers\Admin\StudentController;
@@ -92,6 +94,30 @@ Route::middleware(['auth', EnsureRole::class.':super_admin,admin,operator'])
                 Route::delete('{id}', [StudentParentController::class, 'destroy'])->whereNumber('id')->name('destroy');
             });
 
+            // Tata Tertib per jenjang (PAUD sampai SMA; tidak berlaku untuk yayasan)
+            Route::prefix('tata-tertib')->name('rules.')->group(function () {
+                Route::get('/', [SchoolRuleController::class, 'index'])->name('index');
+                Route::get('export', [SchoolRuleController::class, 'export'])->name('export');
+                Route::post('muat-template', [SchoolRuleController::class, 'loadTemplate'])->name('load-template');
+                Route::get('create', [SchoolRuleController::class, 'create'])->name('create');
+                Route::post('/', [SchoolRuleController::class, 'store'])->name('store');
+                Route::get('{id}/edit', [SchoolRuleController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('{id}', [SchoolRuleController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('{id}', [SchoolRuleController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            });
+
+            // Hafalan Surah per jenjang (PAUD sampai SMA; tidak berlaku untuk yayasan)
+            Route::prefix('hafalan-surah')->name('surahs.')->group(function () {
+                Route::get('/', [SchoolSurahController::class, 'index'])->name('index');
+                Route::get('export', [SchoolSurahController::class, 'export'])->name('export');
+                Route::post('muat-template', [SchoolSurahController::class, 'loadTemplate'])->name('load-template');
+                Route::get('create', [SchoolSurahController::class, 'create'])->name('create');
+                Route::post('/', [SchoolSurahController::class, 'store'])->name('store');
+                Route::get('{id}/edit', [SchoolSurahController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('{id}', [SchoolSurahController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('{id}', [SchoolSurahController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            });
+
             // Pesan kontak: dibatasi per jenjang di MessageController (AdminContext::schoolId())
             Route::get('pesan', [MessageController::class, 'index'])->name('messages.index');
             Route::post('pesan/{id}/baca', [MessageController::class, 'read'])->whereNumber('id')->name('messages.read');
@@ -168,15 +194,15 @@ if (config('school.routing') === 'subdomain') {
 $schoolRoutes = function () {
     Route::get('/', [SiteController::class, 'home'])->name('home');
 
-    // Menu Profil (dropdown): sejarah, visi-misi (termasuk tujuan), struktur, pegawai
+    // Menu Profil (dropdown): sejarah, visi-misi (termasuk tujuan), struktur, pegawai, tata-tertib
     Route::get('/profil', [SiteController::class, 'profileIndex'])->name('profile.index');
     Route::get('/profil/{page}', [SiteController::class, 'profile'])
-        ->whereIn('page', ['sejarah', 'visi-misi', 'struktur', 'pegawai'])->name('profile');
+        ->whereIn('page', ['sejarah', 'visi-misi', 'struktur', 'pegawai', 'tata-tertib'])->name('profile');
 
-    // Menu Program Akademik (dropdown): unggulan, kurikulum, ekstrakurikuler
+    // Menu Program Akademik (dropdown): unggulan, kurikulum, ekstrakurikuler, hafalan-surah
     Route::get('/program-akademik', [SiteController::class, 'programsIndex'])->name('programs.index');
     Route::get('/program-akademik/{page}', [SiteController::class, 'programs'])
-        ->whereIn('page', ['unggulan', 'kurikulum', 'ekstrakurikuler'])->name('programs');
+        ->whereIn('page', ['unggulan', 'kurikulum', 'ekstrakurikuler', 'hafalan-surah'])->name('programs');
 
     Route::get('/berita', [SiteController::class, 'news'])->name('news');
     Route::get('/berita/{slug}', [SiteController::class, 'newsShow'])->name('news.show');

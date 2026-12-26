@@ -185,6 +185,13 @@ html {
     color: #fff;
 }
 
+@media print {
+    .skip-link,
+    .back-top {
+        display: none !important;
+    }
+}
+
 .tb-link {
     display: inline-flex;
     align-items: center;

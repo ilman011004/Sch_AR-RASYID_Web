@@ -268,11 +268,36 @@
 
     /* ---------- Table Card & Styling ---------- */
     .table-wrapper-card {
+        position: relative;
         background: #ffffff;
         border-radius: 16px;
         border: 1px solid rgba(226, 232, 240, 0.9);
         box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04);
         overflow: hidden;
+    }
+
+    .table-wrapper-card.is-filtering::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 3px;
+        width: 36%;
+        background: linear-gradient(90deg, transparent, var(--primary, #0f766e), transparent);
+        animation: admin-filter-bar .85s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 6;
+    }
+
+    .table-wrapper-card.is-filtering tbody,
+    .ms-list.is-filtering {
+        opacity: .52;
+        transition: opacity .15s ease;
+    }
+
+    @keyframes admin-filter-bar {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(320%); }
     }
 
     .table-card-topbar {

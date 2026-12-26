@@ -18,6 +18,7 @@ class SiteController extends Controller
         'visi-misi' => 'Visi, Misi, dan Tujuan',
         'struktur' => 'Struktur Organisasi',
         'pegawai' => 'Pegawai',
+        'tata-tertib' => 'Tata Tertib',
     ];
 
     /** Halaman di bawah menu Program Akademik. */
@@ -25,6 +26,7 @@ class SiteController extends Controller
         'unggulan' => 'Program Unggulan',
         'kurikulum' => 'Kurikulum',
         'ekstrakurikuler' => 'Kegiatan Ekstrakurikuler',
+        'hafalan-surah' => 'Hafalan Surah',
     ];
 
     public function home(School $school)
@@ -73,6 +75,8 @@ class SiteController extends Controller
 
         $staff = collect();
         $milestones = collect();
+        $rulesByComponent = collect();
+        $rulesTotal = 0;
 
         if ($page === 'pegawai') {
             $staff = $school->staff()->orderBy('sort')->orderBy('id')->get()->groupBy('staff_group');
@@ -82,6 +86,13 @@ class SiteController extends Controller
             $milestones = $school->milestones()->orderBy('sort')->orderBy('year')->orderBy('id')->get();
         }
 
+        if ($page === 'tata-tertib') {
+            $allRules = $school->rules()->orderByDefault()->get();
+            $rulesTotal = $allRules->count();
+            $rulesByComponent = $allRules->groupBy('component')
+                ->map(fn ($items) => $items->groupBy('category'));
+        }
+
         return view('site.profile', [
             'school' => $school,
             'page' => $page,
@@ -89,6 +100,8 @@ class SiteController extends Controller
             'milestones' => $milestones,
             'educators' => $staff->get('pendidik', collect()),
             'support' => $staff->get('kependidikan', collect()),
+            'rulesByComponent' => $rulesByComponent,
+            'rulesTotal' => $rulesTotal,
         ]);
     }
 
@@ -102,9 +115,17 @@ class SiteController extends Controller
         abort_unless(isset(self::PROGRAM_PAGES[$page]), 404);
 
         $items = collect();
+        $surahs = collect();
+        $surahsByGroup = collect();
 
         if (in_array($page, ['unggulan', 'ekstrakurikuler'], true)) {
             $items = $school->programs()->where('kind', $page)->orderBy('sort')->orderBy('id')->get();
+        }
+
+        if ($page === 'hafalan-surah') {
+            $surahs = $school->surahs()->orderByDefault()->get();
+            $surahsByGroup = $surahs->groupBy('grade')
+                ->map(fn ($gradeItems) => $gradeItems->groupBy('semester'));
         }
 
         return view('site.programs', [
@@ -112,6 +133,8 @@ class SiteController extends Controller
             'page' => $page,
             'title' => self::PROGRAM_PAGES[$page],
             'items' => $items,
+            'surahs' => $surahs,
+            'surahsByGroup' => $surahsByGroup,
         ]);
     }
 

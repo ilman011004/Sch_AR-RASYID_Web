@@ -1,7 +1,9 @@
 @extends('layouts.site')
 
 @section('title', $title.' — '.$school->name)
-@section('description', $title.' di '.$school->name.'. Kurikulum terpadu, program unggulan, dan kegiatan ekstrakurikuler siswa.')
+@section('description', $page === 'hafalan-surah'
+    ? 'Target hafalan surah Al-Qur’an per kelas dan semester di '.$school->name.'.'
+    : $title.' di '.$school->name.'. Kurikulum terpadu, program unggulan, ekstrakurikuler, dan target hafalan surah siswa.')
 
 @section('content')
 @php
@@ -25,6 +27,7 @@
         'unggulan' => 'Program Unggulan',
         'kurikulum' => 'Kurikulum',
         'ekstrakurikuler' => 'Ekstrakurikuler',
+        'hafalan-surah' => 'Hafalan Surah',
     ];
 @endphp
 
@@ -142,6 +145,9 @@
             @endif
         </div>
     </section>
+
+@elseif ($page === 'hafalan-surah')
+    @include('site._hafalan-surah')
 
 @else
     @php
